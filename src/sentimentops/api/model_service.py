@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 from uuid import uuid4
 
 import mlflow
@@ -49,6 +50,19 @@ def _directory_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def artifact_path_from_uri(uri: str) -> Path:
+    """Convert a local MLflow file URI correctly on Windows and Linux."""
+    parsed = urlparse(uri)
+    if parsed.scheme != "file":
+        return Path(uri)
+    path = unquote(parsed.path)
+    if parsed.netloc:
+        path = f"//{parsed.netloc}{path}"
+    if os.name == "nt" and path.startswith("/") and len(path) > 2 and path[2] == ":":
+        path = path[1:]
+    return Path(path)
+
+
 class ModelService:
     """Own the loaded model and expose prediction operations without logging text."""
 
@@ -78,7 +92,7 @@ class ModelService:
             inner = loaded.unwrap_python_model().model
             if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
                 raise RuntimeError("loaded model does not expose class probabilities")
-            artifact_path = Path(loaded.metadata.artifact_path.replace("file:///", ""))
+            artifact_path = artifact_path_from_uri(loaded.metadata.artifact_path)
             artifact_hash = _directory_sha256(artifact_path)
             if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
                 raise RuntimeError("model artifact integrity check failed")

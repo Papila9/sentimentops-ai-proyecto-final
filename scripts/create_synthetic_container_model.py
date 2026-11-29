@@ -12,6 +12,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
+from sentimentops.api.model_service import artifact_path_from_uri
 from sentimentops.registry.mlflow_registry import log_registered_model, promote_approved
 
 
@@ -62,7 +63,7 @@ def main() -> int:
         acceptance_passed=True,
     )
     loaded = mlflow.pyfunc.load_model(result["model_uri"])
-    artifact_path = Path(loaded.metadata.artifact_path.replace("file:///", ""))
+    artifact_path = artifact_path_from_uri(loaded.metadata.artifact_path)
     manifest = {
         "model_name": result["registered_model"],
         "model_version": result["version"],
