@@ -60,7 +60,11 @@ jobs:
         with:
           cluster_name: sentimentops-demo
       - name: Install Argo CD control plane
-        run: kubectl create namespace argocd && kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml
+        run: |
+          kubectl create namespace argocd
+          curl --fail --silent --show-error https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml |
+            sed 's#public.ecr.aws/docker/library/redis:8.10.1-alpine#redis:7.2-alpine#g' > /tmp/argocd-install.yaml
+          kubectl apply --server-side --force-conflicts -n argocd -f /tmp/argocd-install.yaml
       - name: Wait for Argo CD
         run: kubectl wait --for=condition=available --timeout=180s deployment/argocd-server -n argocd
       - name: Configure private repository access

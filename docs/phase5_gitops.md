@@ -91,6 +91,8 @@ El importe facturado de cero no demuestra capacidad ilimitada. La cuota GHCR
 no pudo verificarse mediante la API autenticada disponible y debe confirmarse
 antes de publicar. No se habilita facturación.
 
+La primera ejecución integral [46231372664](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46231372664) reutilizó correctamente el digest, pero Argo CD no alcanzó sincronización porque `public.ecr.aws` respondió HTTP 429 al descargar Redis. El único reintento permitido sustituye esa referencia del manifiesto de instalación de Argo CD por `redis:7.2-alpine`; la aplicación SentimentOps y su digest no cambian.
+
 ## Evidencias
 
 Se conservarán Run ID, commit, imagen, digest, tamaño, versiones de
