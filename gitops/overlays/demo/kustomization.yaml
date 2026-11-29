@@ -6,4 +6,4 @@ resources:
 images:
   - name: ghcr.io/papila9/sentimentops-ai-proyecto-final
     newName: ghcr.io/papila9/sentimentops-ai-proyecto-final
-    digest: sha256:35b7802137a477420af1ffa57f6be2f40551c5d1709f8891108064a6b2f6d456
+    digest: sha256:17a99efc8d479e9cf6b1cd15cfb7da0df06a31208a5401567745015af5866532
