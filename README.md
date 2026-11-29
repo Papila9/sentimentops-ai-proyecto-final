@@ -1,5 +1,9 @@
 # SentimentOps AI
 
+## Fase 6F: resultado final de validación remota
+
+La última ejecución autorizada [46278433195](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46278433195) aprobó las 44 pruebas, cobertura, Kustomize e importaciones. `promtool` falló porque la configuración temporal apuntó a `/workspace/rules.yaml`, aunque el archivo montado está en `/workspace/gitops/observability/rules.yaml`. No se construyó imagen ni se ejecutaron los escenarios; no habrá más reintentos en esta fase.
+
 ## Fase 6E: resultado del reintento remoto
 
 El reintento autorizado [46277207386](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46277207386) corrigió la importación de `scripts` y aprobó las 44 pruebas, pero falló en `promtool` porque la imagen Prometheus usa `prometheus` como entrypoint y recibió `promtool` como argumento. No se construyó imagen ni se ejecutaron los escenarios; no se realizarán más reintentos.

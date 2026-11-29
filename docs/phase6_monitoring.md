@@ -94,6 +94,10 @@ restricción de almacenamiento local. No se deben construir imágenes en este eq
 
 ## Presupuesto futuro
 
+## Incidente final Fase 6F
+
+El run [46278433195](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46278433195), commit `63e9b0e`, confirmó que `/bin/promtool` es el entrypoint correcto y aprobó las 44 pruebas, cobertura y Kustomize. `promtool check config` falló porque el `sed` generó `/workspace/rules.yaml`, pero el montaje del repositorio deja las reglas en `/workspace/gitops/observability/rules.yaml`. No se construyó ni publicó imagen y no se ejecutaron A–D. No se realizarán más reintentos.
+
 ## Incidente Fase 6E
 
 El run [46277207386](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46277207386), commit `1e1642d`, aprobó `PYTHONPATH`, `python -m pytest`, las 44 pruebas, cobertura y renderización Kustomize. Falló al ejecutar `promtool`: `prom/prometheus:v2.55.1` tiene entrypoint `prometheus`, por lo que el comando produjo `unexpected promtool`. La corrección futura debe usar `docker run --entrypoint promtool ...`; no se consumirá otro reintento en esta fase.
