@@ -109,6 +109,7 @@ PY
   git commit -m "test: exercise GitOps versioned update [skip ci]"
   updated_revision=$(git rev-parse HEAD)
   git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+  kubectl annotate application "$application" -n argocd argocd.argoproj.io/refresh=hard --overwrite
   sleep 10
   wait_for_revision "$updated_revision" sentimentops-api-config-v2 4999
   sync_revision=$(kubectl get application "$application" -n argocd -o jsonpath='{.status.sync.revision}')
@@ -150,6 +151,7 @@ rollback() {
   git commit --amend -m "Revert GitOps versioned update [skip ci]"
   restored=$(git rev-parse HEAD)
   git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+  kubectl annotate application "$application" -n argocd argocd.argoproj.io/refresh=hard --overwrite
   sleep 10
   wait_for_revision "$restored" sentimentops-api-config-v1 5000
   effective_value=$(kubectl get configmap sentimentops-api-config-v1 -n "$namespace" -o jsonpath='{.data.MAX_TEXT_LENGTH}')

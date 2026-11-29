@@ -93,6 +93,8 @@ antes de publicar. No se habilita facturación.
 
 La primera ejecución integral [46231372664](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46231372664) reutilizó correctamente el digest, pero Argo CD no alcanzó sincronización porque `public.ecr.aws` respondió HTTP 429 al descargar Redis. El único reintento permitido sustituye esa referencia del manifiesto de instalación de Argo CD por `redis:7.2-alpine`; la aplicación SentimentOps y su digest no cambian.
 
+En la ejecución automática [46234042780](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46234042780), A aprobó y B creó el commit `4a693e8`, pero Argo CD no observó la nueva revisión dentro del polling. La corrección preventiva solicita un refresh `hard` de la Application después del push Git; no sustituye la reconciliación automática ni usa `kubectl apply` sobre la aplicación.
+
 ## Preparación preventiva Fase 5E
 
 Los tests de reconciliación ejercitan la misma función `is_reconciled` que
