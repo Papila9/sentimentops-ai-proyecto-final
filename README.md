@@ -31,6 +31,8 @@ Endpoints: `/health`, `/ready`, `/model/info`, `/predict` y `/predict/batch`. Sw
 
 Para Docker se requiere montar un directorio local autorizado que contenga `mlflow.db` y `mlartifacts/` como solo lectura. Consulte [`docs/phase4_api_container.md`](docs/phase4_api_container.md). La imagen no contiene datos ni modelos académicos.
 
+La validación real de contenerización se ejecuta bajo demanda en GitHub Actions mediante [`container-validation.yml`](.github/workflows/container-validation.yml), usando exclusivamente un modelo sintético y reportes agregados. Consulte [`docs/phase4b_container_validation.md`](docs/phase4b_container_validation.md).
+
 ## Procedencia
 
 El diseño reutiliza componentes de:

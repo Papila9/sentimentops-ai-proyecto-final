@@ -55,6 +55,7 @@ class ModelService:
     def __init__(self, settings: ModelSettings | None = None) -> None:
         self.settings = settings or ModelSettings.from_environment()
         self.model: Any | None = None
+        self._probability_model: Any | None = None
         self.model_info: dict[str, Any] = {}
         self.load_error: str | None = None
 
@@ -74,7 +75,7 @@ class ModelService:
                 raise RuntimeError("configured model version has an unexpected MLflow run ID")
             uri = f"models:/{self.settings.model_name}/{self.settings.model_version}"
             loaded = mlflow.pyfunc.load_model(uri)
-            inner = loaded._model_impl.python_model.model
+            inner = loaded.unwrap_python_model().model
             if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
                 raise RuntimeError("loaded model does not expose class probabilities")
             artifact_path = Path(loaded.metadata.artifact_path.replace("file:///", ""))
@@ -82,6 +83,7 @@ class ModelService:
             if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
                 raise RuntimeError("model artifact integrity check failed")
             self.model = loaded
+            self._probability_model = inner
             self.model_info = {
                 "name": self.settings.model_name,
                 "version": self.settings.model_version,
@@ -93,6 +95,7 @@ class ModelService:
             LOGGER.info("model_loaded version=%s run_id=%s", version.version, version.run_id)
         except Exception as error:  # readiness must remain false for every load failure
             self.model = None
+            self._probability_model = None
             self.model_info = {}
             self.load_error = str(error)
             LOGGER.error("model_load_failed error_type=%s error=%s", type(error).__name__, str(error))
@@ -102,7 +105,9 @@ class ModelService:
             raise RuntimeError("model is not ready")
         frame = pd.DataFrame({"text": [text]})
         labels = self.model.predict(frame)
-        inner = self.model._model_impl.python_model.model
+        inner = self._probability_model
+        if inner is None:
+            raise RuntimeError("probability model is not ready")
         probabilities = inner.predict_proba([text])[0]
         classes = list(inner.classes_)
         label = str(labels[0])

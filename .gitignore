@@ -30,5 +30,6 @@ htmlcov/
 *.pkl
 reports/phase3/runtime/
 evidence/phase4/
+evidence/phase4b/
 .DS_Store
 

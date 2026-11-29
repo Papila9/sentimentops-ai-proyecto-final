@@ -1,0 +1,110 @@
+name: Container validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13.3'
+          cache: pip
+      - name: Install locked dependencies
+        run: python -m pip install -r requirements.lock && python -m pip install -e . --no-deps
+      - name: Prepare isolated synthetic runtime
+        run: |
+          mkdir -p evidence/phase4b
+          python scripts/create_synthetic_container_model.py --output-dir "$GITHUB_WORKSPACE/evidence/phase4b/runtime" > evidence/phase4b/model-manifest.json
+          MODEL_HASH=$(python -c "import json; print(json.load(open('evidence/phase4b/model-manifest.json'))['artifact_sha256'])")
+          echo "MODEL_HASH=$MODEL_HASH" >> "$GITHUB_ENV"
+      - name: Record Docker versions
+        run: |
+          docker version > evidence/phase4b/docker-version.txt
+          docker compose version >> evidence/phase4b/docker-version.txt
+      - name: Build image
+        run: |
+          build_start=$(date +%s)
+          docker build --tag sentimentops-api:phase4b .
+          build_seconds=$(( $(date +%s) - build_start ))
+          image_id=$(docker image inspect sentimentops-api:phase4b --format '{{.Id}}')
+          image_size=$(docker image inspect sentimentops-api:phase4b --format '{{.Size}}')
+          printf '{"image_id":"%s","size_bytes":%s,"build_seconds":%s}\n' "$image_id" "$image_size" "$build_seconds" > evidence/phase4b/build.json
+      - name: Start synthetic container
+        run: |
+          runtime="$GITHUB_WORKSPACE/evidence/phase4b/runtime"
+          docker run --detach --name sentimentops-api-ci --user 10001 --read-only \
+            --tmpfs /tmp --tmpfs /home/appuser --publish 18000:8000 \
+            --volume "$runtime:$runtime:ro" --volume "$runtime:/app/model:ro" \
+            --env "MLFLOW_TRACKING_URI=sqlite:///$runtime/mlflow.db" \
+            --env MODEL_NAME=synthetic-container-model --env MODEL_VERSION=1 --env MODEL_RUN_ID= \
+            --env "MODEL_ARTIFACT_SHA256=$MODEL_HASH" \
+            sentimentops-api:phase4b \
+            sh -c "cp $runtime/mlflow.db /tmp/mlflow.db && exec uvicorn sentimentops.api.app:app --host 0.0.0.0 --port 8000"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:18000/health > evidence/phase4b/health.json
+      - name: Smoke tests and security checks
+        run: |
+          python scripts/container_smoke.py --base-url http://127.0.0.1:18000 --expected-hash "$MODEL_HASH" --output evidence/phase4b/smoke.json
+          test "$(docker inspect --format '{{.Config.User}}' sentimentops-api-ci)" = "10001"
+          docker inspect sentimentops-api-ci --format '{{json .State}}' > evidence/phase4b/container-state.json
+      - name: Container benchmarks
+        run: |
+          python scripts/benchmark_api.py --url http://127.0.0.1:18000/predict --requests 30 --concurrency 3 --warmup 5 --output evidence/phase4b/benchmark-basic.json
+          python scripts/benchmark_api.py --url http://127.0.0.1:18000/predict --requests 100 --concurrency 8 --warmup 10 --output evidence/phase4b/benchmark-load.json
+          docker stats sentimentops-api-ci --no-stream --format '{{json .}}' > evidence/phase4b/container-stats.json
+      - name: Validate Compose configuration
+        run: SENTIMENTOPS_MODEL_DIR="$GITHUB_WORKSPACE/evidence/phase4b/runtime" docker compose config > evidence/phase4b/compose-config.txt
+      - name: Reject altered artifact
+        run: |
+          runtime="$GITHUB_WORKSPACE/evidence/phase4b/runtime"
+          altered="$GITHUB_WORKSPACE/evidence/phase4b/runtime-altered"
+          docker rm --force sentimentops-api-ci
+          cp -a "$runtime" "$altered"
+          altered_file=$(find "$altered/artifacts" -type f | head -n 1)
+          printf '\nintentional-integrity-test\n' >> "$altered_file"
+          docker run --detach --name sentimentops-api-altered --user 10001 --read-only \
+            --tmpfs /tmp --tmpfs /home/appuser --publish 18001:8000 \
+            --volume "$altered:$runtime:ro" --volume "$altered:/app/model:ro" \
+            --env "MLFLOW_TRACKING_URI=sqlite:///$runtime/mlflow.db" \
+            --env MODEL_NAME=synthetic-container-model --env MODEL_VERSION=1 --env MODEL_RUN_ID= \
+            --env "MODEL_ARTIFACT_SHA256=$MODEL_HASH" \
+            sentimentops-api:phase4b \
+            sh -c "cp $runtime/mlflow.db /tmp/mlflow.db && exec uvicorn sentimentops.api.app:app --host 0.0.0.0 --port 8000"
+          sleep 8
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18001/ready)" = "503"
+          echo '{"altered_artifact_readiness_status":503,"passed":true}' > evidence/phase4b/integrity-rejection.json
+      - name: Publish container evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase4b-container-validation
+          path: |
+            evidence/phase4b/model-manifest.json
+            evidence/phase4b/docker-version.txt
+            evidence/phase4b/build.json
+            evidence/phase4b/health.json
+            evidence/phase4b/smoke.json
+            evidence/phase4b/container-state.json
+            evidence/phase4b/benchmark-basic.json
+            evidence/phase4b/benchmark-load.json
+            evidence/phase4b/container-stats.json
+            evidence/phase4b/compose-config.txt
+            evidence/phase4b/integrity-rejection.json
+          if-no-files-found: warn
+      - name: Cleanup temporary containers
+        if: always()
+        run: |
+          docker rm --force sentimentops-api-ci sentimentops-api-altered 2>/dev/null || true
+          docker image rm sentimentops-api:phase4b 2>/dev/null || true
