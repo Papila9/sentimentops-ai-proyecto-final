@@ -22,10 +22,30 @@ initial() {
 
 revision() {
   wait_for_healthy
-  revision=$(git rev-parse HEAD)
+  initial_revision=$(git rev-parse HEAD)
+  python - <<'PY'
+from pathlib import Path
+
+path = Path("gitops/base/configmap.yaml")
+text = path.read_text(encoding="utf-8")
+if 'MAX_TEXT_LENGTH: "4999"' in text:
+    raise SystemExit("scenario B fixture already present")
+path.write_text(text.replace('MAX_TEXT_LENGTH: "5000"', 'MAX_TEXT_LENGTH: "4999"'), encoding="utf-8")
+PY
+  git config user.name "github-actions[bot]"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git add gitops/base/configmap.yaml
+  git commit -m "test: exercise GitOps versioned update [skip ci]"
+  updated_revision=$(git rev-parse HEAD)
+  git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+  sleep 10
+  wait_for_healthy
   sync_revision=$(kubectl get application "$application" -n argocd -o jsonpath='{.status.sync.revision}')
-  printf '{"scenario":"B","git_revision":"%s","reconciled_revision":"%s","passed":%s}\n' "$revision" "$sync_revision" "$([[ "$revision" == "$sync_revision" ]] && echo true || echo false)" > "$evidence_dir/scenario-b-result.json"
-  test "$revision" = "$sync_revision"
+  effective_value=$(kubectl get configmap sentimentops-api-config -n "$namespace" -o jsonpath='{.data.MAX_TEXT_LENGTH}')
+  curl --fail --silent "http://127.0.0.1:18000/health" > "$evidence_dir/scenario-b-health.json"
+  printf '{"scenario":"B","initial_revision":"%s","updated_revision":"%s","reconciled_revision":"%s","effective_max_text_length":"%s","passed":%s}\n' "$initial_revision" "$updated_revision" "$sync_revision" "$effective_value" "$([[ "$updated_revision" == "$sync_revision" && "$effective_value" == "4999" ]] && echo true || echo false)" > "$evidence_dir/scenario-b-result.json"
+  test "$updated_revision" = "$sync_revision"
+  test "$effective_value" = "4999"
 }
 
 drift() {
@@ -52,27 +72,16 @@ rollback() {
   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
   git pull --ff-only origin "${GITHUB_REF_NAME:-main}"
   original=$(git rev-parse HEAD)
-  python - <<'PY'
-from pathlib import Path
-
-path = Path("gitops/base/configmap.yaml")
-text = path.read_text(encoding="utf-8")
-if 'MAX_BATCH_SIZE: "31"' in text:
-    raise SystemExit("rollback fixture already present")
-path.write_text(text.replace('MAX_BATCH_SIZE: "32"', 'MAX_BATCH_SIZE: "31"'), encoding="utf-8")
-PY
-  git add gitops/base/configmap.yaml
-  git commit -m "test: exercise GitOps rollback [skip ci]"
-  forward=$(git rev-parse HEAD)
-  git push origin "HEAD:${GITHUB_REF_NAME:-main}"
-  sleep 10
-  wait_for_healthy
+  forward=$(python -c "import json; print(json.load(open('$evidence_dir/scenario-b-result.json'))['updated_revision'])")
   git revert --no-edit "$forward"
   restored=$(git rev-parse HEAD)
   git push origin "HEAD:${GITHUB_REF_NAME:-main}"
   sleep 10
   wait_for_healthy
-  printf '{"scenario":"D","initial_revision":"%s","forward_revision":"%s","restored_revision":"%s","passed":true}\n' "$original" "$forward" "$restored" > "$evidence_dir/scenario-d-result.json"
+  effective_value=$(kubectl get configmap sentimentops-api-config -n "$namespace" -o jsonpath='{.data.MAX_TEXT_LENGTH}')
+  curl --fail --silent "http://127.0.0.1:18000/health" > "$evidence_dir/scenario-d-health.json"
+  printf '{"scenario":"D","initial_revision":"%s","forward_revision":"%s","restored_revision":"%s","effective_max_text_length":"%s","passed":%s}\n' "$original" "$forward" "$restored" "$effective_value" "$([[ "$effective_value" == "5000" ]] && echo true || echo false)" > "$evidence_dir/scenario-d-result.json"
+  test "$effective_value" = "5000"
 }
 
 case "$scenario" in
