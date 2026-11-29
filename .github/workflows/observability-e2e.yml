@@ -15,6 +15,8 @@ jobs:
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      PYTHONPATH: .:src
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -30,7 +32,7 @@ jobs:
           python -m pip check
           python -m ruff check .
           python -m compileall -q src tests scripts
-          pytest --cov=src/sentimentops --cov-fail-under=80 --cov-report=term-missing --cov-report=xml
+          python -m pytest --cov=src/sentimentops --cov-fail-under=80 --cov-report=term-missing --cov-report=xml
       - name: Render Kubernetes manifests
         run: |
           kubectl kustomize gitops/overlays/demo > /tmp/demo.yaml
