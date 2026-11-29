@@ -40,8 +40,8 @@ jobs:
       - name: Validate Prometheus with promtool
         run: |
           sed 's#/etc/prometheus/rules/\*\.yaml#/workspace/rules.yaml#' gitops/observability/prometheus.yml > /tmp/prometheus.yml
-          docker run --rm -v "$PWD:/workspace:ro" -v "/tmp/prometheus.yml:/tmp/prometheus.yml:ro" prom/prometheus:v2.55.1 promtool check config /tmp/prometheus.yml
-          docker run --rm -v "$PWD:/workspace:ro" prom/prometheus:v2.55.1 promtool check rules /workspace/gitops/observability/rules.yaml
+          docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" -v "/tmp/prometheus.yml:/tmp/prometheus.yml:ro" prom/prometheus:v2.55.1 check config /tmp/prometheus.yml
+          docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" prom/prometheus:v2.55.1 check rules /workspace/gitops/observability/rules.yaml
 
   build-publish:
     needs: quality
