@@ -90,12 +90,14 @@ class ModelService:
                 raise RuntimeError("configured model version is not the approved alias version")
             if self.settings.expected_run_id and version.run_id != self.settings.expected_run_id:
                 raise RuntimeError("configured model version has an unexpected MLflow run ID")
-            uri = f"models:/{self.settings.model_name}/{self.settings.model_version}"
             # Resolve the registered model to a writable local cache first. MLflow
             # may create ``registered_model_meta`` while loading a model; the
             # source artifact mount must remain read-only and must be verified
             # before deserialization.
-            artifact_path = Path(mlflow.artifacts.download_artifacts(artifact_uri=uri))
+            download_uri = client.get_model_version_download_uri(
+                self.settings.model_name, self.settings.model_version
+            )
+            artifact_path = artifact_path_from_uri(download_uri)
             artifact_hash = _directory_sha256(artifact_path)
             if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
                 raise RuntimeError("model artifact integrity check failed")
