@@ -88,14 +88,18 @@ class ModelService:
             if self.settings.expected_run_id and version.run_id != self.settings.expected_run_id:
                 raise RuntimeError("configured model version has an unexpected MLflow run ID")
             uri = f"models:/{self.settings.model_name}/{self.settings.model_version}"
-            loaded = mlflow.pyfunc.load_model(uri)
-            inner = loaded.unwrap_python_model().model
-            if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
-                raise RuntimeError("loaded model does not expose class probabilities")
-            artifact_path = artifact_path_from_uri(loaded.metadata.artifact_path)
+            # Resolve the registered model to a writable local cache first. MLflow
+            # may create ``registered_model_meta`` while loading a model; the
+            # source artifact mount must remain read-only and must be verified
+            # before deserialization.
+            artifact_path = Path(mlflow.artifacts.download_artifacts(artifact_uri=uri))
             artifact_hash = _directory_sha256(artifact_path)
             if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
                 raise RuntimeError("model artifact integrity check failed")
+            loaded = mlflow.pyfunc.load_model(str(artifact_path))
+            inner = loaded.unwrap_python_model().model
+            if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
+                raise RuntimeError("loaded model does not expose class probabilities")
             self.model = loaded
             self._probability_model = inner
             self.model_info = {
