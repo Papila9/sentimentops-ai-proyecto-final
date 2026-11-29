@@ -1,6 +1,16 @@
 name: GitOps Kind demo
 
 on:
+  push:
+    branches:
+      - gitops-demo
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "Dockerfile"
+      - "requirements.lock"
+      - "gitops/**"
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       run_mutating_scenarios:
@@ -25,7 +35,7 @@ permissions:
 
 jobs:
   publish:
-    if: ${{ inputs.reuse_existing_image == false }}
+    if: ${{ github.event_name == 'push' || inputs.reuse_existing_image == false }}
     uses: ./.github/workflows/image-publish.yml
     secrets: inherit
 
@@ -45,7 +55,7 @@ jobs:
           version: v1.36.1
       - name: Authenticate and validate existing GHCR release
         env:
-          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          IMAGE_DIGEST: ${{ inputs.image_digest || needs.publish.outputs.image_digest }}
           IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final
         run: |
           test "$IMAGE_DIGEST" = "sha256:${IMAGE_DIGEST#sha256:}"
@@ -113,10 +123,10 @@ jobs:
       - name: Scenario B - published Git revision reconciled
         run: bash scripts/gitops_scenarios.sh revision
       - name: Scenario C - Kubernetes drift and self-healing
-        if: ${{ inputs.run_mutating_scenarios }}
+        if: ${{ github.event_name == 'push' || inputs.run_mutating_scenarios == true }}
         run: bash scripts/gitops_scenarios.sh drift
       - name: Scenario D - Git revision and rollback
-        if: ${{ inputs.run_mutating_scenarios }}
+        if: ${{ github.event_name == 'push' || inputs.run_mutating_scenarios == true }}
         run: bash scripts/gitops_scenarios.sh rollback
       - name: Publish aggregate evidence
         if: always()

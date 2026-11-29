@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -121,6 +121,8 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     async def predict(payload: PredictionRequest, request: Request) -> Any:
         if not model_service.ready:
             return model_error()
+        if len(payload.text) > model_service.settings.max_text_length:
+            raise HTTPException(status_code=422, detail="text exceeds configured maximum length")
         request_id = request.headers.get("X-Request-ID", str(uuid4()))
         return response_for(payload.text.strip(), request_id)
 
@@ -128,6 +130,8 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     async def predict_batch(payload: BatchPredictionRequest, request: Request) -> Any:
         if not model_service.ready:
             return model_error()
+        if any(len(text) > model_service.settings.max_text_length for text in payload.texts):
+            raise HTTPException(status_code=422, detail="text exceeds configured maximum length")
         request_id = request.headers.get("X-Request-ID", str(uuid4()))
         texts = [text.strip() for text in payload.texts]
         return BatchPredictionResponse(

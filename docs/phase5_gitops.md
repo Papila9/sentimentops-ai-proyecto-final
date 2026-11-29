@@ -93,6 +93,20 @@ antes de publicar. No se habilita facturación.
 
 La primera ejecución integral [46231372664](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46231372664) reutilizó correctamente el digest, pero Argo CD no alcanzó sincronización porque `public.ecr.aws` respondió HTTP 429 al descargar Redis. El único reintento permitido sustituye esa referencia del manifiesto de instalación de Argo CD por `redis:7.2-alpine`; la aplicación SentimentOps y su digest no cambian.
 
+## Preparación preventiva Fase 5E
+
+Los tests de reconciliación ejercitan la misma función `is_reconciled` que
+invoca `scripts/gitops_scenarios.sh`; no existe una implementación paralela.
+La configuración usa referencias versionadas `sentimentops-api-config-v1` y
+`v2`, y el cambio de nombre fuerza un rollout declarativo del Deployment.
+`MAX_TEXT_LENGTH` se aplica también en la validación HTTP de FastAPI.
+
+El trigger `push` de `gitops-demo` está preparado para el flujo automático,
+pero esta corrección permanece local hasta verificar la cuota GHCR y autorizar
+el push. Las pruebas funcionales A-D todavía no se consideran completadas.
+
+El reintento [46231854152](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46231854152) alcanzó el escenario A con `Synced`, `Healthy`, Pod `1/1`, digest correcto, health y readiness aprobados. El escenario B creó correctamente el commit `3dd59d9`, pero el script aceptó el estado saludable anterior antes de observar la nueva revisión; el cambio aún tenía `5000` en Kubernetes. Se ejecutó el revert de limpieza `6d52d13` en `gitops-demo`. La corrección local pendiente añade espera explícita de `status.sync.revision` antes de aceptar B o D. C y D no se ejecutaron.
+
 ## Evidencias
 
 Se conservarán Run ID, commit, imagen, digest, tamaño, versiones de

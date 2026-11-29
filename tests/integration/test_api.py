@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,13 @@ def test_prediction_and_batch_are_real_model_calls(api_client):
     batch = client.post("/predict/batch", json={"texts": ["great service", "bad delay"]})
     assert batch.status_code == 200
     assert len(batch.json()["predictions"]) == 2
+
+
+def test_configured_max_text_length_is_enforced(api_client):
+    client, service = api_client
+    service.settings = replace(service.settings, max_text_length=5)
+    assert client.post("/predict", json={"text": "123456"}).status_code == 422
+    assert client.post("/predict/batch", json={"texts": ["123456"]}).status_code == 422
 
 
 @pytest.mark.parametrize(
