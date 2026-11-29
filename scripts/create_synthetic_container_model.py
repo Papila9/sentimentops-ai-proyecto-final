@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import mlflow
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
@@ -60,11 +61,8 @@ def main() -> int:
         version=result["version"],
         acceptance_passed=True,
     )
-    from mlflow.tracking import MlflowClient
-
-    client = MlflowClient(tracking_uri=f"sqlite:///{db_path.as_posix()}")
-    version = client.get_model_version(result["registered_model"], result["version"])
-    artifact_path = Path(version.source.replace("file:///", ""))
+    loaded = mlflow.pyfunc.load_model(result["model_uri"])
+    artifact_path = Path(loaded.metadata.artifact_path.replace("file:///", ""))
     manifest = {
         "model_name": result["registered_model"],
         "model_version": result["version"],
