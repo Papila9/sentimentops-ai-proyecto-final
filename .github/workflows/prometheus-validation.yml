@@ -1,0 +1,38 @@
+name: Prometheus configuration validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  promtool:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout selected revision
+        uses: actions/checkout@v7.0.1
+      - name: Verify repository paths
+        run: |
+          test -f gitops/observability/prometheus.yml
+          test -f gitops/observability/rules.yaml
+          mkdir -p evidence/phase6/promtool
+      - name: Render runner-local Prometheus configuration
+        run: |
+          sed 's#/etc/prometheus/rules/\*\.yaml#/workspace/gitops/observability/rules.yaml#' gitops/observability/prometheus.yml > /tmp/prometheus.yml
+          test -f /tmp/prometheus.yml
+          grep -Fq '/workspace/gitops/observability/rules.yaml' /tmp/prometheus.yml
+          cp /tmp/prometheus.yml evidence/phase6/promtool/prometheus-runner.yml
+      - name: Verify promtool executable path
+        run: docker run --rm --entrypoint /bin/sh prom/prometheus:v2.55.1 -c 'test -x /bin/promtool'
+      - name: Check Prometheus configuration
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" -v "/tmp/prometheus.yml:/tmp/prometheus.yml:ro" prom/prometheus:v2.55.1 check config /tmp/prometheus.yml | tee evidence/phase6/promtool/check-config.txt
+      - name: Check Prometheus rules
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" prom/prometheus:v2.55.1 check rules /workspace/gitops/observability/rules.yaml | tee evidence/phase6/promtool/check-rules.txt
+      - name: Upload promtool evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase6-promtool-${{ github.run_id }}
+          path: evidence/phase6/promtool/

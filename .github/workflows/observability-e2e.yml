@@ -39,7 +39,11 @@ jobs:
           kubectl kustomize gitops/observability > /tmp/observability.yaml
       - name: Validate Prometheus with promtool
         run: |
-          sed 's#/etc/prometheus/rules/\*\.yaml#/workspace/rules.yaml#' gitops/observability/prometheus.yml > /tmp/prometheus.yml
+          test -f gitops/observability/prometheus.yml
+          test -f gitops/observability/rules.yaml
+          sed 's#/etc/prometheus/rules/\*\.yaml#/workspace/gitops/observability/rules.yaml#' gitops/observability/prometheus.yml > /tmp/prometheus.yml
+          test -f /tmp/prometheus.yml
+          grep -Fq '/workspace/gitops/observability/rules.yaml' /tmp/prometheus.yml
           docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" -v "/tmp/prometheus.yml:/tmp/prometheus.yml:ro" prom/prometheus:v2.55.1 check config /tmp/prometheus.yml
           docker run --rm --entrypoint /bin/promtool -v "$PWD:/workspace:ro" prom/prometheus:v2.55.1 check rules /workspace/gitops/observability/rules.yaml
 
