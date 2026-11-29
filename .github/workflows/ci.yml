@@ -47,7 +47,9 @@ jobs:
         with:
           name: phase3-validation-reports
           path: |
-            evidence/phase3/
+            evidence/phase3/junit.xml
+            evidence/phase3/ci-synthetic/dataset_manifest.json
+            evidence/phase3/ci-synthetic/pipeline_report.json
             coverage.xml
             htmlcov/
           if-no-files-found: warn
