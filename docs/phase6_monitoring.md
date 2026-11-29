@@ -94,6 +94,10 @@ restricción de almacenamiento local. No se deben construir imágenes en este eq
 
 ## Presupuesto futuro
 
+## Incidente de validación remota Fase 6D
+
+El run [46275997686](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46275997686), commit `c745b6e`, fue la única ejecución autorizada. `pip check`, Ruff y `compileall` pasaron, pero pytest falló durante la colección en Ubuntu con `ModuleNotFoundError: No module named 'scripts'` en `tests/contract/test_pipeline_contract.py`. Por ello no se construyó imagen, no se publicó GHCR, no se desplegó Kind/Argo CD y no existen resultados remotos de A–D. El fallo y sus logs permanecen en GitHub; no se consumió un reintento.
+
 La demostración remota usa scraping de 5 segundos y alertas de 10–15 segundos para
 obtener evidencia dentro del presupuesto. No son ventanas productivas: una operación
 real debe usar ventanas sostenidas, por ejemplo scraping de 15 segundos y evaluación

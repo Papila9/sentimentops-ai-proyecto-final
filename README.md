@@ -1,5 +1,9 @@
 # SentimentOps AI
 
+## Fase 6D: validación remota
+
+La única ejecución integral autorizada fue el run [46275997686](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46275997686). Falló en la recolección de pruebas en Ubuntu porque `tests/contract/test_pipeline_contract.py` no pudo importar `scripts`; no se construyó ni publicó imagen y los escenarios de observabilidad no comenzaron. No se ejecutaron reintentos.
+
 Pipeline académico reproducible para clasificación de sentimientos con prevención explícita de data leakage y registro real de modelos en MLflow.
 
 ## Alcance de la Fase 2
