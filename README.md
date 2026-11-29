@@ -1,5 +1,9 @@
 # SentimentOps AI
 
+## Cierre Fase 6
+
+La validación final [46280342624](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46280342624) aprobó las 44 pruebas, promtool, Kustomize, la construcción, smoke test y publicación de la imagen instrumentada `sha256:e6557ef76b28ab8257ad67fa0eec6d41d1701720b1fc5c6009373a7ba19e61f2`. Kind y Argo CD se iniciaron, pero la Application de observabilidad no alcanzó Healthy en 180 segundos; A–C fueron omitidos y D solo restauró la API. No se realizarán más ejecuciones en esta fase.
+
 ## Fase 6F: resultado final de validación remota
 
 La última ejecución autorizada [46278433195](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46278433195) aprobó las 44 pruebas, cobertura, Kustomize e importaciones. `promtool` falló porque la configuración temporal apuntó a `/workspace/rules.yaml`, aunque el archivo montado está en `/workspace/gitops/observability/rules.yaml`. No se construyó imagen ni se ejecutaron los escenarios; no habrá más reintentos en esta fase.

@@ -94,6 +94,10 @@ restricción de almacenamiento local. No se deben construir imágenes en este eq
 
 ## Presupuesto futuro
 
+## Resultado final de validación integral
+
+El run [46280342624](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46280342624), commit `68dbf5b`, aprobó calidad, 44 pruebas, cobertura, Kustomize y `promtool`. Construyó, probó y publicó la imagen privada con digest `sha256:e6557ef76b28ab8257ad67fa0eec6d41d1701720b1fc5c6009373a7ba19e61f2`. Kind, Argo CD y la API se iniciaron, pero `sentimentops-observability` no alcanzó `Healthy` en 180 segundos. A–C fueron omitidos por el fallo de bootstrap; D restauró health/readiness, aunque la recolección de evidencias falló porque el directorio no se creó después del fallo. El clúster fue eliminado por la limpieza del runner.
+
 ## Incidente final Fase 6F
 
 El run [46278433195](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46278433195), commit `63e9b0e`, confirmó que `/bin/promtool` es el entrypoint correcto y aprobó las 44 pruebas, cobertura y Kustomize. `promtool check config` falló porque el `sed` generó `/workspace/rules.yaml`, pero el montaje del repositorio deja las reglas en `/workspace/gitops/observability/rules.yaml`. No se construyó ni publicó imagen y no se ejecutaron A–D. No se realizarán más reintentos.

@@ -9,6 +9,8 @@ El único reintento fue [46277207386](https://github.com/Papila9/sentimentops-ai
 
 La última ejecución fue [46278433195](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46278433195). Las pruebas, cobertura y Kustomize pasaron; `promtool` falló por la ruta temporal `/workspace/rules.yaml` inexistente. El archivo real está bajo `/workspace/gitops/observability/rules.yaml`. No hubo imagen, digest ni escenarios A–D.
 
+La ejecución integral final fue [46280342624](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46280342624), commit `68dbf5b`. Calidad, 44 pruebas, Kustomize, promtool, construcción, smoke test y publicación pasaron. Digest: `sha256:e6557ef76b28ab8257ad67fa0eec6d41d1701720b1fc5c6009373a7ba19e61f2`. Argo CD no declaró Healthy la Application de observabilidad dentro del timeout; A–C no comenzaron y D restauró la API. El artefacto de build está en [phase6-build-46280342624](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46280342624/artifacts/15317429409).
+
 La validación local de métricas, SLO, drift, alertas y ausencia de datos sensibles se
 ejecuta mediante pytest. Las métricas del servicio sintético deben conservarse separadas
 de los resultados académicos de la Fase 5.
