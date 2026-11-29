@@ -8,15 +8,17 @@ version = "0.1.0"
 description = "Reproducible grouped sentiment classification pipeline"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+  "fastapi==0.165.0",
   "mlflow==3.17.1",
   "numpy==2.5.4",
   "pandas==3.0.6",
   "scikit-learn==1.9.1",
   "scipy==1.18.1",
+  "uvicorn==0.55.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==8.4.2", "pytest-cov==6.2.1", "ruff==0.14.6"]
+dev = ["httpx2==2.16.2", "pytest==8.4.2", "pytest-cov==6.2.1", "ruff==0.14.6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

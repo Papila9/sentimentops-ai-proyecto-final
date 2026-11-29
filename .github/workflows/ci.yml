@@ -27,11 +27,13 @@ jobs:
         run: ruff check .
       - name: Syntax
         run: python -m compileall -q src scripts tests
+      - name: Prepare phase 4 reports
+        run: mkdir -p evidence/phase4
       - name: Tests with reports
         run: >-
           pytest tests/unit tests/data tests/integration tests/contract
           --cov=src/sentimentops --cov-report=term-missing --cov-report=xml
-          --cov-report=html --junitxml=evidence/phase3/junit.xml
+          --cov-report=html --junitxml=evidence/phase4/junit.xml
       - name: Synthetic end-to-end pipeline
         run: >-
           python scripts/run_pipeline.py
@@ -47,7 +49,7 @@ jobs:
         with:
           name: phase3-validation-reports
           path: |
-            evidence/phase3/junit.xml
+            evidence/phase4/junit.xml
             evidence/phase3/ci-synthetic/dataset_manifest.json
             evidence/phase3/ci-synthetic/pipeline_report.json
             coverage.xml

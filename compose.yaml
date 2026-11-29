@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      context: .
+    environment:
+      MLFLOW_TRACKING_URI: sqlite:////app/model/mlflow.db
+      MODEL_NAME: sentimentops-logistic-regression
+      MODEL_VERSION: "2"
+      MODEL_RUN_ID: 0dd4f73e72af417f8ad6f853ede58265
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${SENTIMENTOPS_MODEL_DIR:-./model-runtime}:/app/model:ro

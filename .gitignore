@@ -29,5 +29,6 @@ htmlcov/
 *.joblib
 *.pkl
 reports/phase3/runtime/
+evidence/phase4/
 .DS_Store
 

@@ -19,6 +19,18 @@ py -3.13 -m venv .venv
 
 El pipeline escribe reportes en `reports/generated/` y usa `mlflow.db` y `mlartifacts/` localmente. Estos artefactos están ignorados por Git porque pueden contener modelos y datos derivados.
 
+## Servicio FastAPI de Fase 4
+
+La API carga únicamente la versión explícita `2` del modelo aprobado desde un registro MLflow local. No incluye el modelo ni el dataset en el repositorio.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn sentimentops.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Endpoints: `/health`, `/ready`, `/model/info`, `/predict` y `/predict/batch`. Swagger está disponible en `/docs` cuando el servicio está ejecutándose.
+
+Para Docker se requiere montar un directorio local autorizado que contenga `mlflow.db` y `mlartifacts/` como solo lectura. Consulte [`docs/phase4_api_container.md`](docs/phase4_api_container.md). La imagen no contiene datos ni modelos académicos.
+
 ## Procedencia
 
 El diseño reutiliza componentes de:

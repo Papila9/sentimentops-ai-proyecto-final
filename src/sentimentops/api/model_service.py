@@ -1,0 +1,113 @@
+"""Load and serve an immutable MLflow model version."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import mlflow
+import pandas as pd
+from mlflow.tracking import MlflowClient
+
+LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ModelSettings:
+    tracking_uri: str = "sqlite:///mlflow.db"
+    model_name: str = "sentimentops-logistic-regression"
+    model_version: str = "2"
+    expected_run_id: str = "0dd4f73e72af417f8ad6f853ede58265"
+    max_text_length: int = 5_000
+    max_batch_size: int = 32
+    artifact_sha256: str | None = None
+
+    @classmethod
+    def from_environment(cls) -> ModelSettings:
+        return cls(
+            tracking_uri=os.getenv("MLFLOW_TRACKING_URI", cls.tracking_uri),
+            model_name=os.getenv("MODEL_NAME", cls.model_name),
+            model_version=os.getenv("MODEL_VERSION", cls.model_version),
+            expected_run_id=os.getenv("MODEL_RUN_ID", cls.expected_run_id),
+            max_text_length=int(os.getenv("MAX_TEXT_LENGTH", str(cls.max_text_length))),
+            max_batch_size=int(os.getenv("MAX_BATCH_SIZE", str(cls.max_batch_size))),
+            artifact_sha256=os.getenv("MODEL_ARTIFACT_SHA256"),
+        )
+
+
+def _directory_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    for item in sorted(path.rglob("*")):
+        if item.is_file():
+            digest.update(item.relative_to(path).as_posix().encode("utf-8"))
+            digest.update(item.read_bytes())
+    return digest.hexdigest()
+
+
+class ModelService:
+    """Own the loaded model and expose prediction operations without logging text."""
+
+    def __init__(self, settings: ModelSettings | None = None) -> None:
+        self.settings = settings or ModelSettings.from_environment()
+        self.model: Any | None = None
+        self.model_info: dict[str, Any] = {}
+        self.load_error: str | None = None
+
+    @property
+    def ready(self) -> bool:
+        return self.model is not None and self.load_error is None
+
+    def load(self) -> None:
+        try:
+            mlflow.set_tracking_uri(self.settings.tracking_uri)
+            client = MlflowClient()
+            version = client.get_model_version(self.settings.model_name, self.settings.model_version)
+            approved = client.get_model_version_by_alias(self.settings.model_name, "approved")
+            if str(approved.version) != self.settings.model_version:
+                raise RuntimeError("configured model version is not the approved alias version")
+            if self.settings.expected_run_id and version.run_id != self.settings.expected_run_id:
+                raise RuntimeError("configured model version has an unexpected MLflow run ID")
+            uri = f"models:/{self.settings.model_name}/{self.settings.model_version}"
+            loaded = mlflow.pyfunc.load_model(uri)
+            inner = loaded._model_impl.python_model.model
+            if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
+                raise RuntimeError("loaded model does not expose class probabilities")
+            artifact_path = Path(loaded.metadata.artifact_path.replace("file:///", ""))
+            artifact_hash = _directory_sha256(artifact_path)
+            if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
+                raise RuntimeError("model artifact integrity check failed")
+            self.model = loaded
+            self.model_info = {
+                "name": self.settings.model_name,
+                "version": self.settings.model_version,
+                "run_id": version.run_id,
+                "alias": "approved",
+                "artifact_sha256": artifact_hash,
+                "signature": str(loaded.metadata.signature) if loaded.metadata.signature else None,
+            }
+            LOGGER.info("model_loaded version=%s run_id=%s", version.version, version.run_id)
+        except Exception as error:  # readiness must remain false for every load failure
+            self.model = None
+            self.model_info = {}
+            self.load_error = str(error)
+            LOGGER.error("model_load_failed error_type=%s error=%s", type(error).__name__, str(error))
+
+    def predict_one(self, text: str) -> dict[str, Any]:
+        if not self.ready:
+            raise RuntimeError("model is not ready")
+        frame = pd.DataFrame({"text": [text]})
+        labels = self.model.predict(frame)
+        inner = self.model._model_impl.python_model.model
+        probabilities = inner.predict_proba([text])[0]
+        classes = list(inner.classes_)
+        label = str(labels[0])
+        probability = float(probabilities[classes.index(label)])
+        return {"predicted_label": label, "predicted_probability": probability}
+
+    def request_id(self) -> str:
+        return str(uuid4())

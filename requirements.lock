@@ -32,6 +32,8 @@ graphene==3.4.3
 graphql-core==3.2.14
 graphql-relay==3.2.0
 h11==0.16.0
+httpcore2==2.16.2
+httpx2==2.16.2
 huey==3.5.4
 idna==3.20
 importlib_metadata==9.1.0
@@ -84,6 +86,7 @@ SQLAlchemy==2.1.9
 sqlparse==0.6.1
 starlette==1.10.0
 threadpoolctl==3.8.0
+truststore==0.10.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 tzdata==2026.6
