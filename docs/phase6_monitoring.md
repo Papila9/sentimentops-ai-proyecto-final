@@ -1,0 +1,113 @@
+# Fase 6 — Monitorización, observabilidad y auditoría
+
+## Estado y alcance
+
+Esta fase añade instrumentación local y manifiestos declarativos para una demostración
+temporal en Kind. No se publican imágenes, no se ejecutan workflows remotos y no se
+modifica el modelo académico aprobado de la Fase 5 (`sha256:17a99efc...5866532`).
+
+La referencia histórica de GitOps permanece documentada en
+[`docs/phase5_gitops.md`](phase5_gitops.md). Los resultados operativos de esta fase
+deben mantenerse separados de las métricas académicas de Twitter US Airline Sentiment.
+
+## Diagnóstico de reutilización
+
+La actividad `actividad8-observabilidad-mlops`, commit `31b71ce`, contiene patrones
+reutilizables de SLI/SLO, presupuestos de error, JSD/KS para drift, logs JSON, alertas,
+runbooks y simulaciones controladas. Se revisaron sus limitaciones documentadas:
+las simulaciones no son incidentes reales, el drift no prueba pérdida de accuracy y
+los SLO no son compromisos productivos. Actividades 9 y 10 se consideran fuentes de
+patrones y no se copian al repositorio final sin adaptación.
+
+## Métricas de la API
+
+`GET /metrics` expone formato Prometheus 0.0.4 con etiquetas acotadas:
+
+- `sentimentops_http_requests_total{method,endpoint,status}`.
+- `sentimentops_http_request_duration_seconds` como histograma.
+- `sentimentops_http_errors_total{method,endpoint,status}` solo para 5xx.
+- `sentimentops_predictions_total{label}`.
+- `sentimentops_inference_duration_seconds`.
+- `sentimentops_model_ready`.
+
+Los códigos 422 se contabilizan como solicitudes, pero no como errores 5xx. No se
+registran textos, request IDs como etiquetas, usuarios ni credenciales. La tasa de
+solicitudes y los percentiles se calculan en Prometheus con `rate` e
+`histogram_quantile`; no se emiten valores constantes.
+
+## SLI, SLO y error budget
+
+Para una ventana observada con `N` solicitudes:
+
+- Latencia: `p95(latencias HTTP)` ≤ 200 ms.
+- Disponibilidad experimental: `count(status 200–499) / N` ≥ 0.99.
+- Error 5xx: `count(status 500–599) / N` ≤ 0.01.
+- Error budget de disponibilidad: `1 - disponibilidad observada`.
+
+La disponibilidad es experimental y depende de la ventana, carga, hardware y tamaño
+de muestra; no representa disponibilidad mensual contractual. El módulo
+[`src/sentimentops/monitoring/slo.py`](../src/sentimentops/monitoring/slo.py) calcula
+los indicadores únicamente a partir de muestras observadas.
+
+## Drift de texto
+
+[`src/sentimentops/monitoring/drift.py`](../src/sentimentops/monitoring/drift.py)
+compara ventanas sintéticas mediante:
+
+- JSD sobre bins de longitud de texto.
+- KS sobre longitudes.
+- JSD sobre distribución de etiquetas predichas, cuando está disponible.
+- JSD sobre bins de confianza, cuando está disponible.
+
+El mínimo predeterminado es 30 observaciones por ventana; JSD > 0.1 o KS > 0.2
+dispara una detección. Los umbrales son iniciales y deben calibrarse con datos
+operativos autorizados. Un drift detectado no demuestra pérdida de precisión: para
+accuracy o F1 se requieren etiquetas reales y un protocolo independiente.
+
+## Prometheus y Grafana
+
+[`gitops/observability/`](../gitops/observability/) contiene configuración de
+Prometheus, reglas, Grafana, datasource y dashboard versionado. Las imágenes están
+fijadas (`prom/prometheus:v2.55.1` y `grafana/grafana:12.4.16-ubuntu`). Los servicios son
+`ClusterIP`; no se exponen públicamente. El dashboard muestra throughput, p95,
+errores 5xx, predicciones por clase y readiness. No muestra CPU/memoria porque no se
+ha instalado un recolector real de recursos.
+
+## Auditoría y respuesta
+
+Los logs HTTP son JSON con timestamp UTC, request ID, endpoint, código, latencia,
+versión del modelo y hash del artefacto. Las alertas declarativas cubren p95, 5xx y
+modelo no preparado. Los runbooks de [`docs/runbooks/`](runbooks/) indican acciones
+de diagnóstico y rollback; no promueven modelos automáticamente.
+
+## Validación local ejecutable
+
+```powershell
+& 'C:/Users/pqm95/AppData/Local/Programs/Python/Python313/python.exe' -m pytest --cov=src/sentimentops
+& 'C:/Users/pqm95/AppData/Local/Programs/Python/Python313/python.exe' -m compileall -q src tests scripts
+ruff check .
+& 'C:/Users/pqm95/AppData/Local/Programs/Python/Python313/python.exe' -m pip check
+```
+
+La validación de Prometheus/Grafana queda pendiente de un runner remoto por la
+restricción de almacenamiento local. No se deben construir imágenes en este equipo.
+
+## Presupuesto futuro
+
+La demostración remota usa scraping de 5 segundos y alertas de 10–15 segundos para
+obtener evidencia dentro del presupuesto. No son ventanas productivas: una operación
+real debe usar ventanas sostenidas, por ejemplo scraping de 15 segundos y evaluación
+durante varios minutos.
+
+La integración con Argo CD se realiza mediante la Application independiente
+[`application-observability.yaml`](../gitops/argocd/application-observability.yaml).
+Comparte `sentimentops-demo` con la API, pero mantiene separado el estado del stack.
+Grafana requiere el Secret externo `grafana-admin` con la clave `admin-password`;
+ninguna contraseña se versiona en Git. El workflow manual
+[`observability-e2e.yml`](../.github/workflows/observability-e2e.yml)
+prepara validación real con `promtool` en el runner, sin activación automática.
+
+Se recomienda una única ejecución remota de 15–20 minutos: CI, construcción o
+reutilización de imagen sintética, Kind temporal, Prometheus/Grafana, prueba normal,
+incidente controlado y limpieza. Debe solicitarse autorización antes de commit, push
+o activar Actions.

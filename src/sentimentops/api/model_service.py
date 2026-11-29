@@ -29,9 +29,14 @@ class ModelSettings:
     max_text_length: int = 5_000
     max_batch_size: int = 32
     artifact_sha256: str | None = None
+    experimental_failures_enabled: bool = False
+    experimental_latency_ms: int = 0
+    experimental_error_mode: str = ""
+    drift_monitor_enabled: bool = False
 
     @classmethod
     def from_environment(cls) -> ModelSettings:
+        experimental_enabled = os.getenv("OBSERVABILITY_EXPERIMENTAL_ENABLED", "false").lower() == "true"
         return cls(
             tracking_uri=os.getenv("MLFLOW_TRACKING_URI", cls.tracking_uri),
             model_name=os.getenv("MODEL_NAME", cls.model_name),
@@ -40,6 +45,10 @@ class ModelSettings:
             max_text_length=int(os.getenv("MAX_TEXT_LENGTH", str(cls.max_text_length))),
             max_batch_size=int(os.getenv("MAX_BATCH_SIZE", str(cls.max_batch_size))),
             artifact_sha256=os.getenv("MODEL_ARTIFACT_SHA256"),
+            experimental_failures_enabled=experimental_enabled,
+            experimental_latency_ms=min(int(os.getenv("OBSERVABILITY_LATENCY_MS", "0")), 2_000),
+            experimental_error_mode=os.getenv("OBSERVABILITY_ERROR_MODE", ""),
+            drift_monitor_enabled=os.getenv("DRIFT_MONITOR_ENABLED", "false").lower() == "true",
         )
 
 

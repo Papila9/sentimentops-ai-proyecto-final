@@ -46,3 +46,9 @@ El dataset es Twitter US Airline Sentiment, documentado como procedente de Kaggl
 
 La arquitectura de despliegue continuo está preparada, pero no ejecutada: los manifiestos Kustomize están en [`gitops/`](gitops/), la Application de Argo CD en [`gitops/argocd/application-demo.yaml`](gitops/argocd/application-demo.yaml) y los workflows son manuales. Consulte [`docs/phase5_gitops.md`](docs/phase5_gitops.md). No se ha publicado una imagen GHCR ni se ha instalado un clúster local.
 La Fase 5B conserva la activación manual y prepara un flujo encadenado de calidad, smoke test, publicación GHCR, digest, reconciliación Argo CD y validación HTTP. El modelo sintético se genera durante el build de la release y se reutiliza en los Pods; el modelo académico nunca se incluye en la imagen.
+
+## Fase 6: monitorización y auditoría
+
+La API expone `GET /metrics` en formato Prometheus con contadores, histogramas de latencia, predicciones por clase, tiempo de inferencia y readiness del modelo. La instrumentación no registra textos ni datos personales. Las funciones reproducibles de SLO, error budget, drift JSD/KS y alertas están en [`src/sentimentops/monitoring/`](src/sentimentops/monitoring/).
+
+Las configuraciones declarativas de Prometheus y Grafana están en [`gitops/observability/`](gitops/observability/), con servicios internos `ClusterIP`, versiones de imagen fijadas y dashboard versionado. La implementación local no construye imágenes ni instala Kubernetes; la validación del stack queda pendiente de una ejecución remota autorizada. Consulte [`docs/phase6_monitoring.md`](docs/phase6_monitoring.md) y [`docs/phase6_architecture.md`](docs/phase6_architecture.md).

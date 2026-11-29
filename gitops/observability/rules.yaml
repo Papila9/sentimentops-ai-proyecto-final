@@ -1,0 +1,51 @@
+groups:
+  - name: sentimentops.slo
+    rules:
+      - record: sentimentops:http_request_rate_5m
+        expr: sum(rate(sentimentops_http_requests_total[5m]))
+      - record: sentimentops:http_latency_p95_seconds
+        expr: histogram_quantile(0.95, sum by (le) (rate(sentimentops_http_request_duration_seconds_bucket[5m])))
+      - record: sentimentops:http_latency_p50_seconds
+        expr: histogram_quantile(0.50, sum by (le) (rate(sentimentops_http_request_duration_seconds_bucket[5m])))
+      - record: sentimentops:http_latency_p99_seconds
+        expr: histogram_quantile(0.99, sum by (le) (rate(sentimentops_http_request_duration_seconds_bucket[5m])))
+      - alert: SentimentOpsHighP95Latency
+        expr: sentimentops:http_latency_p95_seconds > 0.2
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: HTTP p95 latency exceeds 200 ms
+          runbook: docs/runbooks/high-latency.md
+      - alert: SentimentOpsHTTP5xx
+        expr: sum(rate(sentimentops_http_errors_total[5m])) / sum(rate(sentimentops_http_requests_total[5m])) > 0.01
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: HTTP 5xx ratio exceeds 1 percent
+          runbook: docs/runbooks/http-5xx.md
+      - alert: SentimentOpsModelNotReady
+        expr: sentimentops_model_ready == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: Approved model is not ready
+          runbook: docs/runbooks/model-not-ready.md
+      - alert: SentimentOpsServiceUnavailable
+        expr: up{job="sentimentops-api"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: SentimentOps API scrape target is unavailable
+          runbook: docs/runbooks/availability.md
+      - alert: SentimentOpsDataDrift
+        expr: sentimentops_data_drift_detected == 1
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Synthetic text window has significant drift
+          runbook: docs/runbooks/data-drift.md
