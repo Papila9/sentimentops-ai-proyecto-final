@@ -98,3 +98,11 @@ herramientas, Application Argo CD, revisiones Git, Pods, Deployments, Services,
 HTTP, predicciones sintéticas, tiempos de despliegue, self-healing, rollback,
 eventos y limpieza del clúster. Las evidencias serán agregadas y no contendrán
 credenciales, textos reales, datasets ni modelos académicos.
+
+## Incidente Fase 5C
+
+La ejecución inicial [46229036259](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46229036259) falló en el smoke test de seguridad porque el workflow no forzaba UID `10001`; no publicó la imagen.
+
+El segundo intento [46229342234](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46229342234) superó pruebas, build, smoke y publicación. Falló al instalar Argo CD por usar `kubectl apply` cliente sobre un CRD grande; se corrigió a `--server-side --force-conflicts`.
+
+El tercer intento [46229869913](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46229869913) instaló Argo CD y alcanzó `Synced`, pero quedó `Progressing`: la Application apuntaba a `main` mientras el digest estaba en `gitops-demo`, dejando `REPLACE_WITH_PUBLISHED_DIGEST` en el Deployment. La corrección local selecciona `GITHUB_REF_NAME` antes del bootstrap. El límite de reintentos autorizado se alcanzó y esta corrección queda pendiente de ejecución remota.

@@ -8,6 +8,16 @@ on:
         required: true
         default: false
         type: boolean
+      reuse_existing_image:
+        description: Reuse the already validated GHCR digest without rebuilding
+        required: true
+        default: true
+        type: boolean
+      image_digest:
+        description: Existing GHCR digest to validate and deploy
+        required: true
+        default: sha256:8493af5049777c37acce710895f7d6b772d2092c7c1aff926a5376891255fe39
+        type: string
 
 permissions:
   contents: write
@@ -15,11 +25,13 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ inputs.reuse_existing_image == false }}
     uses: ./.github/workflows/image-publish.yml
     secrets: inherit
 
   gitops-demo:
     needs: publish
+    if: ${{ always() && (inputs.reuse_existing_image == true || needs.publish.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,6 +43,18 @@ jobs:
         uses: azure/setup-kubectl@v4
         with:
           version: v1.36.1
+      - name: Authenticate and validate existing GHCR release
+        env:
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final
+        run: |
+          test "$IMAGE_DIGEST" = "sha256:${IMAGE_DIGEST#sha256:}"
+          git ls-remote --exit-code origin "refs/heads/${GITHUB_REF_NAME}"
+          ! grep -R "REPLACE_WITH_PUBLISHED_DIGEST" gitops
+          kubectl kustomize gitops/overlays/demo > /tmp/sentimentops-rendered.yaml
+          grep -q "${IMAGE}@${IMAGE_DIGEST}" /tmp/sentimentops-rendered.yaml
+          docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+          docker manifest inspect "${IMAGE}@${IMAGE_DIGEST}" > /tmp/sentimentops-image-manifest.json
       - name: Install Kind
         uses: helm/kind-action@v1.14.0
         with:
@@ -59,7 +83,17 @@ jobs:
             --docker-email="github-actions@github.com" \
             --dry-run=client -o yaml | kubectl apply -f -
       - name: Apply Argo CD Application bootstrap
-        run: kubectl apply -f gitops/argocd/application-demo.yaml
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("gitops/argocd/application-demo.yaml")
+          text = path.read_text(encoding="utf-8")
+          branch = os.environ["GITHUB_REF_NAME"]
+          path.write_text(text.replace("    targetRevision: main", f"    targetRevision: {branch}"), encoding="utf-8")
+          PY
+          kubectl apply -f gitops/argocd/application-demo.yaml
       - name: Wait for reconciliation
         run: |
           kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-ai-demo -n argocd
