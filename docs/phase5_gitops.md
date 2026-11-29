@@ -95,6 +95,11 @@ La primera ejecución integral [46231372664](https://github.com/Papila9/sentimen
 
 En la ejecución automática [46234042780](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46234042780), A aprobó y B creó el commit `4a693e8`, pero Argo CD no observó la nueva revisión dentro del polling. La corrección preventiva solicita un refresh `hard` de la Application después del push Git; no sustituye la reconciliación automática ni usa `kubectl apply` sobre la aplicación.
 
+Las comprobaciones HTTP de B y D se ejecutan mediante Pods efímeros con
+`curlimages/curl:8.10.1` y DNS interno del Service. Esto evita que un rollout
+rompa un `port-forward` persistente; los Pods cliente se eliminan después de
+cada comprobación.
+
 ## Preparación preventiva Fase 5E
 
 Los tests de reconciliación ejercitan la misma función `is_reconciled` que

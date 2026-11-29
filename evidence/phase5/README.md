@@ -10,3 +10,6 @@ despliegue, self-healing, rollback, eventos y limpieza del clúster.
 
 No deben almacenarse aquí tokens, secretos, datos reales, `Tweets.csv`, bases
 SQLite académicas ni modelos académicos.
+
+Las pruebas HTTP GitOps utilizan clientes efímeros dentro del clúster y deben
+registrar sus códigos de respuesta, sin conservar cuerpos sensibles.

@@ -112,12 +112,8 @@ jobs:
         run: |
           kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-ai-demo -n argocd
           kubectl wait --for=jsonpath='{.status.health.status}'=Healthy --timeout=180s application/sentimentops-ai-demo -n argocd
-      - name: Verify API through port-forward
-        run: |
-          kubectl port-forward service/sentimentops-api 18000:8000 -n sentimentops-demo > /tmp/port-forward.log 2>&1 &
-          sleep 5
-          curl --fail --silent http://127.0.0.1:18000/health
-          curl --fail --silent http://127.0.0.1:18000/ready
+      - name: Verify service endpoints
+        run: kubectl get endpointslice -n sentimentops-demo -l kubernetes.io/service-name=sentimentops-api -o wide
       - name: Scenario A - initial deployment evidence
         run: bash scripts/gitops_scenarios.sh initial
       - name: Scenario B - published Git revision reconciled
