@@ -1,5 +1,72 @@
 # SentimentOps AI
 
+## Estado consolidado del prototipo académico
+
+SentimentOps AI es un prototipo académico end-to-end para clasificar sentimiento de
+texto, con prácticas de calidad de datos, entrenamiento reproducible, MLflow, FastAPI,
+Docker, GitHub Actions, GHCR, Kubernetes, Kustomize, Argo CD y observabilidad declarativa.
+No es un servicio productivo permanente.
+
+### Objetivos y arquitectura
+
+El pipeline conserva el dataset original fuera del repositorio, prepara datos sin
+promover el modelo académico automáticamente, registra el modelo aprobado en MLflow y
+expone inferencia mediante FastAPI. La imagen sintética se usa para validaciones de
+contenedor y GitOps; el modelo académico no se redistribuye en ella.
+
+La API carga el pipeline completo TF-IDF + Regresión Logística y expone `/health`,
+`/ready`, `/model/info`, `/predict`, `/predict/batch` y `/metrics`. La arquitectura
+declarativa incluye Kustomize y Applications de Argo CD. Prometheus/Grafana están
+preparados, pero la observabilidad funcional A–D no fue aprobada en la última ejecución:
+la Application de observabilidad excedió el timeout de salud.
+
+### Tecnologías y estructura
+
+- Python 3.13.3, scikit-learn, MLflow, FastAPI, Pydantic y Prometheus client.
+- Pytest, pytest-cov, Ruff y requirements.lock.
+- GitHub Actions, Docker, GHCR, Kind, Kubernetes, Kustomize y Argo CD.
+- `src/sentimentops/data/`: preparación y particiones agrupadas.
+- `src/sentimentops/training/`: entrenamiento y evaluación.
+- `src/sentimentops/api/`: servicio de inferencia.
+- `src/sentimentops/monitoring/`: métricas, SLO, drift y alertas.
+- `gitops/`: manifiestos y Applications declarativas.
+- `docs/` y `evidence/`: trazabilidad, incidentes y resultados agregados.
+
+### Instalación y pruebas
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install -e . --no-deps
+.\.venv\Scripts\python.exe -m pytest --cov=src/sentimentops
+```
+
+El CSV original se proporciona mediante una ruta externa al ejecutar el pipeline. No se
+debe copiar `Tweets.csv`, bases SQLite, credenciales ni modelos académicos al repositorio.
+
+### Resultados verificados
+
+El modelo académico aprobado es la versión 2 de `sentimentops-logistic-regression`, con
+accuracy 0.8135, F1 macro 0.7616, ROC-AUC macro 0.9193 y recall negativo 0.8807.
+La validación local consolidada de Fase 7 alcanzó 45 pruebas y 92.50% de cobertura.
+
+La optimización local vectorizó `/predict/batch` mediante `predict_many`. Con 300 textos
+sintéticos, 5 repeticiones y concurrencia 1, `/predict` alcanzó 190.83 textos/s y batch
+20 alcanzó 3,503.02 textos/s, con equivalencia numérica de `1e-12`. Estos resultados son
+locales y no representan directamente el rendimiento de un runner, contenedor o clúster.
+
+### Evidencias, seguridad y limitaciones
+
+El índice de evidencias está en [`docs/evidence_index.md`](docs/evidence_index.md) y el
+checklist académico en [`docs/academic_delivery_checklist.md`](docs/academic_delivery_checklist.md).
+Las evidencias de optimización están en [`evidence/phase7/`](evidence/phase7/).
+
+Los workflows históricos, incidentes y ejecuciones remotas se conservan. Los logs no
+registran textos completos ni identificadores personales; las etiquetas Prometheus no
+usan request IDs ni contenido de texto. Las simulaciones de drift no prueban pérdida de
+accuracy o F1 sin etiquetas reales. El proyecto debe presentarse como prototipo académico
+con restricciones de privacidad, infraestructura temporal y ausencia de SLA productivo.
+
 ## Cierre Fase 6
 
 La validación final [46280342624](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46280342624) aprobó las 44 pruebas, promtool, Kustomize, la construcción, smoke test y publicación de la imagen instrumentada `sha256:e6557ef76b28ab8257ad67fa0eec6d41d1701720b1fc5c6009373a7ba19e61f2`. Kind y Argo CD se iniciaron, pero la Application de observabilidad no alcanzó Healthy en 180 segundos; A–C fueron omitidos y D solo restauró la API. No se realizarán más ejecuciones en esta fase.

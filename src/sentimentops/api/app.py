@@ -128,6 +128,17 @@ def create_app(service: ModelService | None = None) -> FastAPI:
         drift_monitor.observe(text, float(result["predicted_probability"]))
         return PredictionResponse(**result, model_version=model_service.settings.model_version, request_id=request_id)
 
+    def batch_response_for(texts: list[str], request_id: str) -> list[PredictionResponse]:
+        started = time.perf_counter()
+        results = model_service.predict_many(texts)
+        METRICS.observe("sentimentops_inference_duration_seconds", time.perf_counter() - started, {"endpoint": "/predict/batch"})
+        responses = []
+        for text, result in zip(texts, results, strict=True):
+            METRICS.inc("sentimentops_predictions_total", {"label": str(result["predicted_label"])})
+            drift_monitor.observe(text, float(result["predicted_probability"]))
+            responses.append(PredictionResponse(**result, model_version=model_service.settings.model_version, request_id=request_id))
+        return responses
+
     def experimental_failure() -> None:
         if model_service.settings.experimental_failures_enabled and model_service.settings.experimental_error_mode == "http_500":
             raise HTTPException(status_code=500, detail="controlled observability failure")
@@ -174,7 +185,7 @@ def create_app(service: ModelService | None = None) -> FastAPI:
         request_id = request.headers.get("X-Request-ID", str(uuid4()))
         texts = [text.strip() for text in payload.texts]
         return BatchPredictionResponse(
-            predictions=[response_for(text, request_id) for text in texts],
+            predictions=batch_response_for(texts, request_id),
             model_version=model_service.settings.model_version,
             request_id=request_id,
         )

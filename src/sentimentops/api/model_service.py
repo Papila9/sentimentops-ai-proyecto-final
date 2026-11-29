@@ -139,18 +139,27 @@ class ModelService:
             LOGGER.error("model_load_failed error_type=%s error=%s", type(error).__name__, str(error))
 
     def predict_one(self, text: str) -> dict[str, Any]:
+        return self.predict_many([text])[0]
+
+    def predict_many(self, texts: list[str]) -> list[dict[str, Any]]:
         if not self.ready:
             raise RuntimeError("model is not ready")
-        frame = pd.DataFrame({"text": [text]})
+        if not texts:
+            return []
+        frame = pd.DataFrame({"text": texts})
         labels = self.model.predict(frame)
         inner = self._probability_model
         if inner is None:
             raise RuntimeError("probability model is not ready")
-        probabilities = inner.predict_proba([text])[0]
+        probabilities = inner.predict_proba(texts)
         classes = list(inner.classes_)
-        label = str(labels[0])
-        probability = float(probabilities[classes.index(label)])
-        return {"predicted_label": label, "predicted_probability": probability}
+        return [
+            {
+                "predicted_label": str(label),
+                "predicted_probability": float(probability[classes.index(str(label))]),
+            }
+            for label, probability in zip(labels, probabilities, strict=True)
+        ]
 
     def request_id(self) -> str:
         return str(uuid4())

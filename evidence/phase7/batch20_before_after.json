@@ -1,0 +1,93 @@
+{
+  "source_commit_for_old_path": "855ca3d",
+  "old_path_verified_by": "git show 855ca3d:src/sentimentops/api/app.py",
+  "model_info": {
+    "name": "sentimentops-logistic-regression",
+    "version": "2",
+    "run_id": "0dd4f73e72af417f8ad6f853ede58265",
+    "alias": "approved",
+    "artifact_sha256": "5b2ef6c8c58c888d850636d52dcd5663d2fd53974237335beaf7477a9c4b7ae3",
+    "signature": "inputs: \n  ['text': string (required)]\noutputs: \n  [Tensor('str', (-1,))]\nparams: \n  None\n"
+  },
+  "texts": 300,
+  "seed": 42,
+  "batch_size": 20,
+  "repetitions": 3,
+  "measurement_layer": "ModelService; no HTTP or server process overhead",
+  "records": [
+    {
+      "repetition": 1,
+      "implementation": "pre-vectorized-loop",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.617242599997553,
+      "texts_per_second": 486.03255835094546,
+      "equivalent_to_first_result": true
+    },
+    {
+      "repetition": 1,
+      "implementation": "vectorized-predict-many",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.03785190000053262,
+      "texts_per_second": 7925.625926196007,
+      "equivalent_to_first_result": true
+    },
+    {
+      "repetition": 2,
+      "implementation": "pre-vectorized-loop",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.5976035000057891,
+      "texts_per_second": 502.0050920001202,
+      "equivalent_to_first_result": true
+    },
+    {
+      "repetition": 2,
+      "implementation": "vectorized-predict-many",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.03846180000255117,
+      "texts_per_second": 7799.946959843299,
+      "equivalent_to_first_result": true
+    },
+    {
+      "repetition": 3,
+      "implementation": "pre-vectorized-loop",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.6547688999999082,
+      "texts_per_second": 458.1769231862449,
+      "equivalent_to_first_result": true
+    },
+    {
+      "repetition": 3,
+      "implementation": "vectorized-predict-many",
+      "batch_size": 20,
+      "texts": 300,
+      "elapsed_seconds": 0.04032730000471929,
+      "texts_per_second": 7439.129323433322,
+      "equivalent_to_first_result": true
+    }
+  ],
+  "summary": {
+    "pre-vectorized-loop": {
+      "median_texts_per_second": 486.03255835094546,
+      "values": [
+        486.03255835094546,
+        502.0050920001202,
+        458.1769231862449
+      ]
+    },
+    "vectorized-predict-many": {
+      "median_texts_per_second": 7799.946959843299,
+      "values": [
+        7925.625926196007,
+        7799.946959843299,
+        7439.129323433322
+      ]
+    },
+    "speedup": 16.04819847112229
+  },
+  "commit": "855ca3d2a7db52aaf0ccb3d1ca691b8c35d750da"
+}

@@ -82,6 +82,17 @@ def test_prediction_and_batch_are_real_model_calls(api_client):
     assert len(batch.json()["predictions"]) == 2
 
 
+def test_batch_predictions_match_individual_predictions(api_client):
+    client, _ = api_client
+    texts = ["great service", "bad delay", "neutral update"]
+    individual = [client.post("/predict", json={"text": text}).json() for text in texts]
+    batch = client.post("/predict/batch", json={"texts": texts}).json()["predictions"]
+    assert [item["predicted_label"] for item in batch] == [item["predicted_label"] for item in individual]
+    assert [item["request_id"] for item in batch]
+    for batched, single in zip(batch, individual, strict=True):
+        assert batched["predicted_probability"] == pytest.approx(single["predicted_probability"], abs=1e-12)
+
+
 def test_configured_max_text_length_is_enforced(api_client):
     client, service = api_client
     service.settings = replace(service.settings, max_text_length=5)
