@@ -29,9 +29,14 @@ class ModelSettings:
     max_text_length: int = 5_000
     max_batch_size: int = 32
     artifact_sha256: str | None = None
+    experimental_failures_enabled: bool = False
+    experimental_latency_ms: int = 0
+    experimental_error_mode: str = ""
+    drift_monitor_enabled: bool = False
 
     @classmethod
     def from_environment(cls) -> ModelSettings:
+        experimental_enabled = os.getenv("OBSERVABILITY_EXPERIMENTAL_ENABLED", "false").lower() == "true"
         return cls(
             tracking_uri=os.getenv("MLFLOW_TRACKING_URI", cls.tracking_uri),
             model_name=os.getenv("MODEL_NAME", cls.model_name),
@@ -40,6 +45,10 @@ class ModelSettings:
             max_text_length=int(os.getenv("MAX_TEXT_LENGTH", str(cls.max_text_length))),
             max_batch_size=int(os.getenv("MAX_BATCH_SIZE", str(cls.max_batch_size))),
             artifact_sha256=os.getenv("MODEL_ARTIFACT_SHA256"),
+            experimental_failures_enabled=experimental_enabled,
+            experimental_latency_ms=min(int(os.getenv("OBSERVABILITY_LATENCY_MS", "0")), 2_000),
+            experimental_error_mode=os.getenv("OBSERVABILITY_ERROR_MODE", ""),
+            drift_monitor_enabled=os.getenv("DRIFT_MONITOR_ENABLED", "false").lower() == "true",
         )
 
 
@@ -130,18 +139,27 @@ class ModelService:
             LOGGER.error("model_load_failed error_type=%s error=%s", type(error).__name__, str(error))
 
     def predict_one(self, text: str) -> dict[str, Any]:
+        return self.predict_many([text])[0]
+
+    def predict_many(self, texts: list[str]) -> list[dict[str, Any]]:
         if not self.ready:
             raise RuntimeError("model is not ready")
-        frame = pd.DataFrame({"text": [text]})
+        if not texts:
+            return []
+        frame = pd.DataFrame({"text": texts})
         labels = self.model.predict(frame)
         inner = self._probability_model
         if inner is None:
             raise RuntimeError("probability model is not ready")
-        probabilities = inner.predict_proba([text])[0]
+        probabilities = inner.predict_proba(texts)
         classes = list(inner.classes_)
-        label = str(labels[0])
-        probability = float(probabilities[classes.index(label)])
-        return {"predicted_label": label, "predicted_probability": probability}
+        return [
+            {
+                "predicted_label": str(label),
+                "predicted_probability": float(probability[classes.index(str(label))]),
+            }
+            for label, probability in zip(labels, probabilities, strict=True)
+        ]
 
     def request_id(self) -> str:
         return str(uuid4())

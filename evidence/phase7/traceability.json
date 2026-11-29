@@ -1,0 +1,19 @@
+{
+  "benchmark_commit_base": "855ca3d2a7db52aaf0ccb3d1ca691b8c35d750da",
+  "working_tree_dirty_during_benchmark": true,
+  "model": {
+    "name": "sentimentops-logistic-regression",
+    "version": "2",
+    "alias": "approved",
+    "run_id": "0dd4f73e72af417f8ad6f853ede58265",
+    "artifact_sha256": "5b2ef6c8c58c888d850636d52dcd5663d2fd53974237335beaf7477a9c4b7ae3"
+  },
+  "benchmark_files_sha256": {
+    "benchmark.json": "913FADFEE2BBE8C0B3CDCC68A06E3DAF45E73520D6B25E0E74A79679B0121464",
+    "benchmark_repetitions.csv": "A340E1A6DCCD3787E9776438C0F56DBD182AC31C905B96642D1460F7FBBBF48A",
+    "benchmark_summary.csv": "F371D03CEE8C42739F90413752F946A14C8CFBCC51F4E7D894141EAB60F23DE0",
+    "batch20_before_after.json": "3D5BBDEF5DB5741F50E78AA59CD629E46FAA1DC43D19019F05C506DDF4F72699"
+  },
+  "method": "FastAPI TestClient in the same Python process; not a deployed HTTP server",
+  "resources": "CPU and RSS unavailable because psutil was not installed"
+}

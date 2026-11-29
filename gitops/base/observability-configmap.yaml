@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sentimentops-observability-config
+data:
+  OBSERVABILITY_EXPERIMENTAL_ENABLED: "false"
+  OBSERVABILITY_LATENCY_MS: "0"
+  OBSERVABILITY_ERROR_MODE: ""
+  DRIFT_MONITOR_ENABLED: "false"

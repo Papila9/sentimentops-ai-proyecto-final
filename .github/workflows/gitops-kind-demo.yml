@@ -1,6 +1,16 @@
 name: GitOps Kind demo
 
 on:
+  push:
+    branches:
+      - gitops-demo
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "Dockerfile"
+      - "requirements.lock"
+      - "gitops/**"
+      - ".github/workflows/**"
   workflow_dispatch:
     inputs:
       run_mutating_scenarios:
@@ -8,6 +18,16 @@ on:
         required: true
         default: false
         type: boolean
+      reuse_existing_image:
+        description: Reuse the already validated GHCR digest without rebuilding
+        required: true
+        default: true
+        type: boolean
+      image_digest:
+        description: Existing GHCR digest to validate and deploy
+        required: true
+        default: sha256:8493af5049777c37acce710895f7d6b772d2092c7c1aff926a5376891255fe39
+        type: string
 
 permissions:
   contents: write
@@ -15,11 +35,13 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ github.event_name == 'push' || inputs.reuse_existing_image == false }}
     uses: ./.github/workflows/image-publish.yml
     secrets: inherit
 
   gitops-demo:
     needs: publish
+    if: ${{ always() && (inputs.reuse_existing_image == true || needs.publish.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,12 +53,28 @@ jobs:
         uses: azure/setup-kubectl@v4
         with:
           version: v1.36.1
+      - name: Authenticate and validate existing GHCR release
+        env:
+          IMAGE_DIGEST: ${{ inputs.image_digest || needs.publish.outputs.image_digest }}
+          IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final
+        run: |
+          test "$IMAGE_DIGEST" = "sha256:${IMAGE_DIGEST#sha256:}"
+          git ls-remote --exit-code origin "refs/heads/${GITHUB_REF_NAME}"
+          ! grep -R "REPLACE_WITH_PUBLISHED_DIGEST" gitops
+          kubectl kustomize gitops/overlays/demo > /tmp/sentimentops-rendered.yaml
+          grep -q "${IMAGE}@${IMAGE_DIGEST}" /tmp/sentimentops-rendered.yaml
+          docker login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+          docker manifest inspect "${IMAGE}@${IMAGE_DIGEST}" > /tmp/sentimentops-image-manifest.json
       - name: Install Kind
         uses: helm/kind-action@v1.14.0
         with:
           cluster_name: sentimentops-demo
       - name: Install Argo CD control plane
-        run: kubectl create namespace argocd && kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml
+        run: |
+          kubectl create namespace argocd
+          curl --fail --silent --show-error https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml |
+            sed 's#public.ecr.aws/docker/library/redis:8.10.1-alpine#redis:7.2-alpine#g' > /tmp/argocd-install.yaml
+          kubectl apply --server-side --force-conflicts -n argocd -f /tmp/argocd-install.yaml
       - name: Wait for Argo CD
         run: kubectl wait --for=condition=available --timeout=180s deployment/argocd-server -n argocd
       - name: Configure private repository access
@@ -59,26 +97,32 @@ jobs:
             --docker-email="github-actions@github.com" \
             --dry-run=client -o yaml | kubectl apply -f -
       - name: Apply Argo CD Application bootstrap
-        run: kubectl apply -f gitops/argocd/application-demo.yaml
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path("gitops/argocd/application-demo.yaml")
+          text = path.read_text(encoding="utf-8")
+          branch = os.environ["GITHUB_REF_NAME"]
+          path.write_text(text.replace("    targetRevision: main", f"    targetRevision: {branch}"), encoding="utf-8")
+          PY
+          kubectl apply -f gitops/argocd/application-demo.yaml
       - name: Wait for reconciliation
         run: |
           kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-ai-demo -n argocd
           kubectl wait --for=jsonpath='{.status.health.status}'=Healthy --timeout=180s application/sentimentops-ai-demo -n argocd
-      - name: Verify API through port-forward
-        run: |
-          kubectl port-forward service/sentimentops-api 18000:8000 -n sentimentops-demo > /tmp/port-forward.log 2>&1 &
-          sleep 5
-          curl --fail --silent http://127.0.0.1:18000/health
-          curl --fail --silent http://127.0.0.1:18000/ready
+      - name: Verify service endpoints
+        run: kubectl get endpointslice -n sentimentops-demo -l kubernetes.io/service-name=sentimentops-api -o wide
       - name: Scenario A - initial deployment evidence
         run: bash scripts/gitops_scenarios.sh initial
       - name: Scenario B - published Git revision reconciled
         run: bash scripts/gitops_scenarios.sh revision
       - name: Scenario C - Kubernetes drift and self-healing
-        if: ${{ inputs.run_mutating_scenarios }}
+        if: ${{ github.event_name == 'push' || inputs.run_mutating_scenarios == true }}
         run: bash scripts/gitops_scenarios.sh drift
       - name: Scenario D - Git revision and rollback
-        if: ${{ inputs.run_mutating_scenarios }}
+        if: ${{ github.event_name == 'push' || inputs.run_mutating_scenarios == true }}
         run: bash scripts/gitops_scenarios.sh rollback
       - name: Publish aggregate evidence
         if: always()

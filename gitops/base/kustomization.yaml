@@ -4,5 +4,6 @@ namespace: sentimentops-demo
 resources:
   - namespace.yaml
   - configmap.yaml
+  - observability-configmap.yaml
   - deployment.yaml
   - service.yaml

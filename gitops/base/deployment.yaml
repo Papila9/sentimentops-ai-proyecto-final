@@ -44,7 +44,9 @@ spec:
           command: ["python", "/app/scripts/serve_synthetic_api.py"]
           envFrom:
             - configMapRef:
-                name: sentimentops-api-config
+                name: sentimentops-api-config-v1
+            - configMapRef:
+                name: sentimentops-observability-config
           ports:
             - name: http
               containerPort: 8000

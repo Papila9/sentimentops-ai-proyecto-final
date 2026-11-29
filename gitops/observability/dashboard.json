@@ -1,0 +1,16 @@
+{
+  "uid": "sentimentops-overview",
+  "title": "SentimentOps AI Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {"id": 1, "title": "HTTP throughput", "type": "timeseries", "targets": [{"expr": "sum(rate(sentimentops_http_requests_total[5m]))", "legendFormat": "requests/s"}]},
+    {"id": 2, "title": "HTTP p95 latency", "type": "timeseries", "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(sentimentops_http_request_duration_seconds_bucket[5m]))) * 1000", "legendFormat": "p95 ms"}]},
+    {"id": 3, "title": "HTTP 5xx ratio", "type": "timeseries", "targets": [{"expr": "sum(rate(sentimentops_http_errors_total[5m])) / sum(rate(sentimentops_http_requests_total[5m]))", "legendFormat": "5xx ratio"}]},
+    {"id": 4, "title": "Predictions by class", "type": "timeseries", "targets": [{"expr": "sum by (label) (rate(sentimentops_predictions_total[5m]))", "legendFormat": "{{label}}"}]},
+    {"id": 5, "title": "Model readiness", "type": "stat", "targets": [{"expr": "sentimentops_model_ready"}]},
+    {"id": 6, "title": "Data drift JSD", "type": "timeseries", "targets": [{"expr": "sentimentops_data_drift_jsd", "legendFormat": "JSD"}]},
+    {"id": 7, "title": "Alert state", "type": "stat", "targets": [{"expr": "ALERTS{alertstate=\"firing\"}"}]}
+  ]
+}
