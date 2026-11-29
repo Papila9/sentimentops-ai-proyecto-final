@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -72,6 +74,7 @@ class ModelService:
         self._probability_model: Any | None = None
         self.model_info: dict[str, Any] = {}
         self.load_error: str | None = None
+        self._artifact_tempdir: tempfile.TemporaryDirectory[str] | None = None
 
     @property
     def ready(self) -> bool:
@@ -96,7 +99,10 @@ class ModelService:
             artifact_hash = _directory_sha256(artifact_path)
             if self.settings.artifact_sha256 and artifact_hash != self.settings.artifact_sha256:
                 raise RuntimeError("model artifact integrity check failed")
-            loaded = mlflow.pyfunc.load_model(str(artifact_path))
+            self._artifact_tempdir = tempfile.TemporaryDirectory(prefix="sentimentops-model-")
+            writable_artifact_path = Path(self._artifact_tempdir.name) / "model"
+            shutil.copytree(artifact_path, writable_artifact_path)
+            loaded = mlflow.pyfunc.load_model(str(writable_artifact_path))
             inner = loaded.unwrap_python_model().model
             if not hasattr(inner, "predict_proba") or not hasattr(inner, "classes_"):
                 raise RuntimeError("loaded model does not expose class probabilities")
@@ -112,6 +118,9 @@ class ModelService:
             }
             LOGGER.info("model_loaded version=%s run_id=%s", version.version, version.run_id)
         except Exception as error:  # readiness must remain false for every load failure
+            if self._artifact_tempdir is not None:
+                self._artifact_tempdir.cleanup()
+                self._artifact_tempdir = None
             self.model = None
             self._probability_model = None
             self.model_info = {}
