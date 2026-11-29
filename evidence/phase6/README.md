@@ -5,6 +5,8 @@ No contiene todavía capturas, métricas de producción ni resultados de Prometh
 
 La ejecución autorizada fue [46275997686](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46275997686). Falló en el job `quality` durante la colección de `tests/contract/test_pipeline_contract.py` por `ModuleNotFoundError: No module named 'scripts'` en Ubuntu. No hay imagen, digest, Kind, Argo CD ni escenarios A–D asociados a este run. No se ejecutaron reintentos.
 
+El único reintento fue [46277207386](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46277207386). Las 44 pruebas pasaron; `promtool` falló con `unexpected promtool` por el entrypoint de la imagen Prometheus. No se construyó imagen ni se ejecutaron A–D.
+
 La validación local de métricas, SLO, drift, alertas y ausencia de datos sensibles se
 ejecuta mediante pytest. Las métricas del servicio sintético deben conservarse separadas
 de los resultados académicos de la Fase 5.

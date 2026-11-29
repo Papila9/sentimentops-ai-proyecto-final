@@ -1,5 +1,9 @@
 # SentimentOps AI
 
+## Fase 6E: resultado del reintento remoto
+
+El reintento autorizado [46277207386](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46277207386) corrigió la importación de `scripts` y aprobó las 44 pruebas, pero falló en `promtool` porque la imagen Prometheus usa `prometheus` como entrypoint y recibió `promtool` como argumento. No se construyó imagen ni se ejecutaron los escenarios; no se realizarán más reintentos.
+
 ## Fase 6D: validación remota
 
 La única ejecución integral autorizada fue el run [46275997686](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46275997686). Falló en la recolección de pruebas en Ubuntu porque `tests/contract/test_pipeline_contract.py` no pudo importar `scripts`; no se construyó ni publicó imagen y los escenarios de observabilidad no comenzaron. No se ejecutaron reintentos.
