@@ -4,5 +4,5 @@ metadata:
   name: sentimentops-api-config
 data:
   SENTIMENTOPS_MODEL_DIR: /opt/synthetic-runtime
-  MAX_TEXT_LENGTH: "4999"
+  MAX_TEXT_LENGTH: "5000"
   MAX_BATCH_SIZE: "32"
