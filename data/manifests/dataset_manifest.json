@@ -1,0 +1,69 @@
+{
+  "source": {
+    "path": "Tweets.csv",
+    "sha256": "ea94b23f41892b290dec3330bb8cf9cb6b8bc669eaae5f3a84c40f7b0de8f15e",
+    "rows": 14640
+  },
+  "processed": {
+    "path": "Tweets_clean.csv",
+    "sha256": "82539f706fdafc80f93dec7ae1cfc2310c179952f41548ed5c3ddf36effd67dd",
+    "rows": 14640
+  },
+  "allowed_labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "normalization": "strip text; casefold labels; group key collapses repeated whitespace and case",
+  "before_validation": {
+    "rows": 14640,
+    "columns": [
+      "tweet_id",
+      "airline_sentiment",
+      "airline_sentiment_confidence",
+      "negativereason",
+      "negativereason_confidence",
+      "airline",
+      "airline_sentiment_gold",
+      "name",
+      "negativereason_gold",
+      "retweet_count",
+      "text",
+      "tweet_coord",
+      "tweet_created",
+      "tweet_location",
+      "user_timezone"
+    ],
+    "required_columns_present": true,
+    "null_or_empty_text": 0,
+    "invalid_label_rows": 0,
+    "class_counts": {
+      "neutral": 3099,
+      "positive": 2363,
+      "negative": 9178
+    },
+    "duplicate_text_rows": 234,
+    "conflicting_text_groups": 27,
+    "text_group_count": 14406
+  },
+  "after_validation": {
+    "rows": 14640,
+    "columns": [
+      "text",
+      "airline_sentiment"
+    ],
+    "required_columns_present": true,
+    "null_or_empty_text": 0,
+    "invalid_label_rows": 0,
+    "class_counts": {
+      "neutral": 3099,
+      "positive": 2363,
+      "negative": 9178
+    },
+    "duplicate_text_rows": 234,
+    "conflicting_text_groups": 27,
+    "text_group_count": 14406
+  },
+  "license_declared": "CC BY-NC-SA 4.0; verify before redistribution",
+  "publisher_checksum_available": false
+}\n

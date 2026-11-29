@@ -1,0 +1,9 @@
+{
+  "primary_metric": "f1_macro",
+  "minimum_f1_macro": 0.74,
+  "minimum_accuracy": 0.78,
+  "minimum_negative_recall": 0.85,
+  "require_zero_group_overlap": true,
+  "require_all_tests_pass": true
+}
+

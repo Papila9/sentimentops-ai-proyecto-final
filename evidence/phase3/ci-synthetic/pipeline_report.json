@@ -1,0 +1,524 @@
+{
+  "dataset": {
+    "source": {
+      "path": "synthetic_sentiment.csv",
+      "sha256": "bcc3fc0100f69826d2a5d3c2d1f7079a4dc34ac1dc76f781365ed2c10695d420",
+      "rows": 30
+    },
+    "processed": {
+      "path": "Tweets_clean.csv",
+      "sha256": "2ffd04d9b80d6a3f31eb8344356252a32151de24487f6bdf8173d642d37f75e2",
+      "rows": 30
+    },
+    "allowed_labels": [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    "normalization": "strip text; casefold labels; group key collapses repeated whitespace and case",
+    "before_validation": {
+      "rows": 30,
+      "columns": [
+        "text",
+        "airline_sentiment",
+        "group_id"
+      ],
+      "required_columns_present": true,
+      "null_text_rows": 0,
+      "null_label_rows": 0,
+      "empty_text_rows": 0,
+      "null_or_empty_text": 0,
+      "type_error_rows": 0,
+      "invalid_label_rows": 0,
+      "class_counts": {
+        "positive": 10,
+        "neutral": 10,
+        "negative": 10
+      },
+      "duplicate_text_rows": 0,
+      "conflicting_text_groups": 0,
+      "text_group_count": 30
+    },
+    "after_validation": {
+      "rows": 30,
+      "columns": [
+        "text",
+        "airline_sentiment"
+      ],
+      "required_columns_present": true,
+      "null_text_rows": 0,
+      "null_label_rows": 0,
+      "empty_text_rows": 0,
+      "null_or_empty_text": 0,
+      "type_error_rows": 0,
+      "invalid_label_rows": 0,
+      "class_counts": {
+        "positive": 10,
+        "neutral": 10,
+        "negative": 10
+      },
+      "duplicate_text_rows": 0,
+      "conflicting_text_groups": 0,
+      "text_group_count": 30
+    },
+    "license_declared": "CC BY-NC-SA 4.0; verify before redistribution",
+    "publisher_checksum_available": false
+  },
+  "split": {
+    "random_state": 42,
+    "requested_test_size": 0.2,
+    "actual_test_fraction": 0.2,
+    "train_rows": 24,
+    "test_rows": 6,
+    "train_groups": 24,
+    "test_groups": 6,
+    "group_overlap": 0
+  },
+  "models": {
+    "dummy": {
+      "accuracy": 0.3333333333333333,
+      "precision_macro": 0.1111111111111111,
+      "recall_macro": 0.3333333333333333,
+      "f1_macro": 0.16666666666666666,
+      "f1_weighted": 0.16666666666666666,
+      "classification_report": {
+        "negative": {
+          "precision": 0.3333333333333333,
+          "recall": 1.0,
+          "f1-score": 0.5,
+          "support": 2.0
+        },
+        "neutral": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 2.0
+        },
+        "positive": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 2.0
+        },
+        "accuracy": 0.3333333333333333,
+        "macro avg": {
+          "precision": 0.1111111111111111,
+          "recall": 0.3333333333333333,
+          "f1-score": 0.16666666666666666,
+          "support": 6.0
+        },
+        "weighted avg": {
+          "precision": 0.1111111111111111,
+          "recall": 0.3333333333333333,
+          "f1-score": 0.16666666666666666,
+          "support": 6.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 0.09451666664972436,
+      "roc_auc_ovr_macro": 0.5,
+      "best_params": {},
+      "cv_f1_macro_mean": 0.13111111111111112,
+      "cv_folds": [
+        {
+          "fold": 1,
+          "train_rows": 18,
+          "validation_rows": 6,
+          "train_groups": 18,
+          "validation_groups": 6,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 2,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 3,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 4,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        },
+        {
+          "fold": 5,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        }
+      ],
+      "fit_duration_seconds": 0.0774518000007447,
+      "artifact_size_bytes": 1484
+    },
+    "logistic_regression": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "f1_weighted": 1.0,
+      "classification_report": {
+        "negative": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "neutral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "positive": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 6.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 6.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 0.20306666677546067,
+      "roc_auc_ovr_macro": 1.0,
+      "best_params": {
+        "classifier__C": 1.0,
+        "tfidf__ngram_range": [
+          1,
+          1
+        ]
+      },
+      "cv_f1_macro_mean": 1.0,
+      "cv_folds": [
+        {
+          "fold": 1,
+          "train_rows": 18,
+          "validation_rows": 6,
+          "train_groups": 18,
+          "validation_groups": 6,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 2,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 3,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 4,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        },
+        {
+          "fold": 5,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        }
+      ],
+      "fit_duration_seconds": 0.3560594000000492,
+      "artifact_size_bytes": 2038
+    },
+    "random_forest": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "f1_weighted": 1.0,
+      "classification_report": {
+        "negative": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "neutral": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "positive": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 2.0
+        },
+        "accuracy": 1.0,
+        "macro avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 6.0
+        },
+        "weighted avg": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1-score": 1.0,
+          "support": 6.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          2
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 1.716966666663211,
+      "roc_auc_ovr_macro": 1.0,
+      "best_params": {
+        "classifier__max_depth": 30,
+        "classifier__min_samples_leaf": 3,
+        "tfidf__max_features": 10000
+      },
+      "cv_f1_macro_mean": 1.0,
+      "cv_folds": [
+        {
+          "fold": 1,
+          "train_rows": 18,
+          "validation_rows": 6,
+          "train_groups": 18,
+          "validation_groups": 6,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 2,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 3,
+          "train_rows": 19,
+          "validation_rows": 5,
+          "train_groups": 19,
+          "validation_groups": 5,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 1,
+            "neutral": 2,
+            "positive": 2
+          }
+        },
+        {
+          "fold": 4,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        },
+        {
+          "fold": 5,
+          "train_rows": 20,
+          "validation_rows": 4,
+          "train_groups": 20,
+          "validation_groups": 4,
+          "group_overlap": 0,
+          "validation_class_counts": {
+            "negative": 2,
+            "neutral": 1,
+            "positive": 1
+          }
+        }
+      ],
+      "fit_duration_seconds": 1.1543587000005573,
+      "artifact_size_bytes": 38850
+    },
+    "mcnemar_logistic_vs_random_forest": {
+      "total_examples": 6,
+      "contingency": {
+        "both_correct": 6,
+        "left_correct_right_wrong": 0,
+        "left_wrong_right_correct": 0,
+        "both_wrong": 0
+      },
+      "discordant": 0,
+      "chi_square_continuity_corrected": 0.0,
+      "exact_two_sided_p_value": 1.0,
+      "method": "McNemar exact binomial plus continuity-corrected chi-square",
+      "interpretation": "Not a direct test of F1 macro differences; repeated observations within groups limit independence."
+    }
+  },
+  "historical_baseline": {
+    "grouped_logistic_f1_macro": 0.7437,
+    "grouped_logistic_accuracy": 0.7927,
+    "grouped_random_forest_f1_macro": 0.6787,
+    "grouped_random_forest_accuracy": 0.7452
+  },
+  "dependencies": {
+    "mlflow": "3.17.1",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scikit-learn": "1.9.1"
+  },
+  "acceptance": {
+    "config": {
+      "primary_metric": "f1_macro",
+      "minimum_f1_macro": 0.0,
+      "minimum_accuracy": 0.0,
+      "minimum_negative_recall": 0.0,
+      "require_zero_group_overlap": true,
+      "require_all_tests_pass": true,
+      "scope": "synthetic-ci-only"
+    },
+    "checks": {
+      "f1_macro": true,
+      "accuracy": true,
+      "negative_recall": true,
+      "group_overlap": true
+    },
+    "passed": true,
+    "promotion_blocked_if_false": true
+  }
+}

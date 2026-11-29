@@ -1,0 +1,303 @@
+{
+  "dataset": {
+    "source": {
+      "path": "Tweets.csv",
+      "sha256": "ea94b23f41892b290dec3330bb8cf9cb6b8bc669eaae5f3a84c40f7b0de8f15e",
+      "rows": 14640
+    },
+    "processed": {
+      "path": "Tweets_clean.csv",
+      "sha256": "82539f706fdafc80f93dec7ae1cfc2310c179952f41548ed5c3ddf36effd67dd",
+      "rows": 14640
+    },
+    "allowed_labels": [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    "normalization": "strip text; casefold labels; group key collapses repeated whitespace and case",
+    "before_validation": {
+      "rows": 14640,
+      "columns": [
+        "tweet_id",
+        "airline_sentiment",
+        "airline_sentiment_confidence",
+        "negativereason",
+        "negativereason_confidence",
+        "airline",
+        "airline_sentiment_gold",
+        "name",
+        "negativereason_gold",
+        "retweet_count",
+        "text",
+        "tweet_coord",
+        "tweet_created",
+        "tweet_location",
+        "user_timezone"
+      ],
+      "required_columns_present": true,
+      "null_or_empty_text": 0,
+      "invalid_label_rows": 0,
+      "class_counts": {
+        "neutral": 3099,
+        "positive": 2363,
+        "negative": 9178
+      },
+      "duplicate_text_rows": 234,
+      "conflicting_text_groups": 27,
+      "text_group_count": 14406
+    },
+    "after_validation": {
+      "rows": 14640,
+      "columns": [
+        "text",
+        "airline_sentiment"
+      ],
+      "required_columns_present": true,
+      "null_or_empty_text": 0,
+      "invalid_label_rows": 0,
+      "class_counts": {
+        "neutral": 3099,
+        "positive": 2363,
+        "negative": 9178
+      },
+      "duplicate_text_rows": 234,
+      "conflicting_text_groups": 27,
+      "text_group_count": 14406
+    },
+    "license_declared": "CC BY-NC-SA 4.0; verify before redistribution",
+    "publisher_checksum_available": false
+  },
+  "split": {
+    "random_state": 42,
+    "requested_test_size": 0.2,
+    "actual_test_fraction": 0.2,
+    "train_rows": 11712,
+    "test_rows": 2928,
+    "train_groups": 11523,
+    "test_groups": 2883,
+    "group_overlap": 0
+  },
+  "models": {
+    "dummy": {
+      "accuracy": 0.6267076502732241,
+      "precision_macro": 0.2089025500910747,
+      "recall_macro": 0.3333333333333333,
+      "f1_macro": 0.256840926586885,
+      "f1_weighted": 0.48289252078579303,
+      "classification_report": {
+        "negative": {
+          "precision": 0.6267076502732241,
+          "recall": 1.0,
+          "f1-score": 0.7705227797606551,
+          "support": 1835.0
+        },
+        "neutral": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 620.0
+        },
+        "positive": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 473.0
+        },
+        "accuracy": 0.6267076502732241,
+        "macro avg": {
+          "precision": 0.2089025500910747,
+          "recall": 0.3333333333333333,
+          "f1-score": 0.256840926586885,
+          "support": 2928.0
+        },
+        "weighted avg": {
+          "precision": 0.3927624789109857,
+          "recall": 0.6267076502732241,
+          "f1-score": 0.48289252078579303,
+          "support": 2928.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          1835,
+          0,
+          0
+        ],
+        [
+          620,
+          0,
+          0
+        ],
+        [
+          473,
+          0,
+          0
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 0.016947165300434244,
+      "roc_auc_ovr_macro": 0.5,
+      "best_params": {},
+      "cv_f1_macro_mean": 0.25690544492767114,
+      "fit_duration_seconds": 6.033907799999724,
+      "artifact_size_bytes": 115691
+    },
+    "logistic_regression": {
+      "accuracy": 0.8135245901639344,
+      "precision_macro": 0.7612641123439555,
+      "recall_macro": 0.7628572798389094,
+      "f1_macro": 0.761620766869059,
+      "f1_weighted": 0.8150025579115577,
+      "classification_report": {
+        "negative": {
+          "precision": 0.8952908587257618,
+          "recall": 0.8806539509536785,
+          "f1-score": 0.8879120879120879,
+          "support": 1835.0
+        },
+        "neutral": {
+          "precision": 0.6307922272047832,
+          "recall": 0.6806451612903226,
+          "f1-score": 0.6547711404189294,
+          "support": 620.0
+        },
+        "positive": {
+          "precision": 0.7577092511013216,
+          "recall": 0.7272727272727273,
+          "f1-score": 0.7421790722761596,
+          "support": 473.0
+        },
+        "accuracy": 0.8135245901639344,
+        "macro avg": {
+          "precision": 0.7612641123439555,
+          "recall": 0.7628572798389094,
+          "f1-score": 0.761620766869059,
+          "support": 2928.0
+        },
+        "weighted avg": {
+          "precision": 0.8170581907102676,
+          "recall": 0.8135245901639344,
+          "f1-score": 0.8150025579115577,
+          "support": 2928.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          1616,
+          162,
+          57
+        ],
+        [
+          145,
+          422,
+          53
+        ],
+        [
+          44,
+          85,
+          344
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 0.04121550546467349,
+      "roc_auc_ovr_macro": 0.9193472222997089,
+      "best_params": {
+        "classifier__C": 3.0,
+        "tfidf__ngram_range": [
+          1,
+          2
+        ]
+      },
+      "cv_f1_macro_mean": 0.7411235334269828,
+      "fit_duration_seconds": 29.167864199999713,
+      "artifact_size_bytes": 1221665
+    },
+    "random_forest": {
+      "accuracy": 0.7387295081967213,
+      "precision_macro": 0.6625934697052509,
+      "recall_macro": 0.6834307877192236,
+      "f1_macro": 0.6718568593324806,
+      "f1_weighted": 0.7431289837423729,
+      "classification_report": {
+        "negative": {
+          "precision": 0.861849710982659,
+          "recall": 0.8125340599455041,
+          "f1-score": 0.8364656381486676,
+          "support": 1835.0
+        },
+        "neutral": {
+          "precision": 0.5455904334828101,
+          "recall": 0.5887096774193549,
+          "f1-score": 0.5663304887509697,
+          "support": 620.0
+        },
+        "positive": {
+          "precision": 0.5803402646502835,
+          "recall": 0.6490486257928119,
+          "f1-score": 0.6127744510978044,
+          "support": 473.0
+        },
+        "accuracy": 0.7387295081967213,
+        "macro avg": {
+          "precision": 0.6625934697052509,
+          "recall": 0.6834307877192236,
+          "f1-score": 0.6718568593324806,
+          "support": 2928.0
+        },
+        "weighted avg": {
+          "precision": 0.7494061590136973,
+          "recall": 0.7387295081967213,
+          "f1-score": 0.7431289837423729,
+          "support": 2928.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          1491,
+          217,
+          127
+        ],
+        [
+          160,
+          365,
+          95
+        ],
+        [
+          79,
+          87,
+          307
+        ]
+      ],
+      "local_inference_latency_ms_per_row": 0.035515198087436486,
+      "roc_auc_ovr_macro": 0.8699481658867184,
+      "best_params": {
+        "classifier__max_depth": 30,
+        "classifier__min_samples_leaf": 3,
+        "tfidf__max_features": 10000
+      },
+      "cv_f1_macro_mean": 0.6811596974655473,
+      "fit_duration_seconds": 11.222251000000142,
+      "artifact_size_bytes": 2564572
+    },
+    "mcnemar_logistic_vs_random_forest": {
+      "contingency": {
+        "left_correct_right_wrong": 358,
+        "left_wrong_right_correct": 139
+      },
+      "discordant": 497,
+      "chi_square_continuity_corrected": 95.62173038229376,
+      "exact_two_sided_p_value": 2.6327312481123372e-23,
+      "method": "McNemar exact binomial plus continuity-corrected chi-square",
+      "interpretation": "Not a direct test of F1 macro differences."
+    }
+  },
+  "historical_baseline": {
+    "grouped_logistic_f1_macro": 0.7437,
+    "grouped_logistic_accuracy": 0.7927,
+    "grouped_random_forest_f1_macro": 0.6787,
+    "grouped_random_forest_accuracy": 0.7452
+  },
+  "acceptance": {
+    "passed": true,
+    "promotion_blocked_if_false": true
+  }
+}

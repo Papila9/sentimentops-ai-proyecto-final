@@ -1,0 +1,9 @@
+{
+  "primary_metric": "f1_macro",
+  "minimum_f1_macro": 0.0,
+  "minimum_accuracy": 0.0,
+  "minimum_negative_recall": 0.0,
+  "require_zero_group_overlap": true,
+  "require_all_tests_pass": true,
+  "scope": "synthetic-ci-only"
+}

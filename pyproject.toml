@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentimentops-ai"
+version = "0.1.0"
+description = "Reproducible grouped sentiment classification pipeline"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "mlflow==3.17.1",
+  "numpy==2.5.4",
+  "pandas==3.0.6",
+  "scikit-learn==1.9.1",
+  "scipy==1.18.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2", "pytest-cov==6.2.1", "ruff==0.14.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]
+
+[tool.coverage.run]
+source = ["src/sentimentops"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
+

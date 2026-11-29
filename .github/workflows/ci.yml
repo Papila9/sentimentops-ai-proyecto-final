@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.3'
+          cache: pip
+      - name: Install locked project dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.lock && python -m pip install -e . --no-deps
+      - name: Dependency consistency
+        run: python -m pip check
+      - name: Ruff
+        run: ruff check .
+      - name: Syntax
+        run: python -m compileall -q src scripts tests
+      - name: Tests with reports
+        run: >-
+          pytest tests/unit tests/data tests/integration tests/contract
+          --cov=src/sentimentops --cov-report=term-missing --cov-report=xml
+          --cov-report=html --junitxml=evidence/phase3/junit.xml
+      - name: Synthetic end-to-end pipeline
+        run: >-
+          python scripts/run_pipeline.py
+          --source data/samples/synthetic_sentiment.csv
+          --output-dir evidence/phase3/ci-synthetic
+          --acceptance-config configs/acceptance_ci.json
+          --tracking-db evidence/phase3/ci-synthetic/mlflow.db
+          --artifact-root evidence/phase3/ci-synthetic/mlartifacts
+          --no-register --no-promote
+      - name: Publish validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase3-validation-reports
+          path: |
+            evidence/phase3/
+            coverage.xml
+            htmlcov/
+          if-no-files-found: warn

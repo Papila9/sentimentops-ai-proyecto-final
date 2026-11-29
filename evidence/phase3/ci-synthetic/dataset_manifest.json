@@ -1,0 +1,65 @@
+{
+  "source": {
+    "path": "synthetic_sentiment.csv",
+    "sha256": "bcc3fc0100f69826d2a5d3c2d1f7079a4dc34ac1dc76f781365ed2c10695d420",
+    "rows": 30
+  },
+  "processed": {
+    "path": "Tweets_clean.csv",
+    "sha256": "2ffd04d9b80d6a3f31eb8344356252a32151de24487f6bdf8173d642d37f75e2",
+    "rows": 30
+  },
+  "allowed_labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "normalization": "strip text; casefold labels; group key collapses repeated whitespace and case",
+  "before_validation": {
+    "rows": 30,
+    "columns": [
+      "text",
+      "airline_sentiment",
+      "group_id"
+    ],
+    "required_columns_present": true,
+    "null_text_rows": 0,
+    "null_label_rows": 0,
+    "empty_text_rows": 0,
+    "null_or_empty_text": 0,
+    "type_error_rows": 0,
+    "invalid_label_rows": 0,
+    "class_counts": {
+      "positive": 10,
+      "neutral": 10,
+      "negative": 10
+    },
+    "duplicate_text_rows": 0,
+    "conflicting_text_groups": 0,
+    "text_group_count": 30
+  },
+  "after_validation": {
+    "rows": 30,
+    "columns": [
+      "text",
+      "airline_sentiment"
+    ],
+    "required_columns_present": true,
+    "null_text_rows": 0,
+    "null_label_rows": 0,
+    "empty_text_rows": 0,
+    "null_or_empty_text": 0,
+    "type_error_rows": 0,
+    "invalid_label_rows": 0,
+    "class_counts": {
+      "positive": 10,
+      "neutral": 10,
+      "negative": 10
+    },
+    "duplicate_text_rows": 0,
+    "conflicting_text_groups": 0,
+    "text_group_count": 30
+  },
+  "license_declared": "CC BY-NC-SA 4.0; verify before redistribution",
+  "publisher_checksum_available": false
+}
