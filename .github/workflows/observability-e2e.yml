@@ -1,0 +1,248 @@
+name: Observability end-to-end validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final
+  CLIENT_IMAGE: curlimages/curl:8.10.1
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13.3'
+          cache: pip
+      - name: Install locked dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.lock && python -m pip install -e . --no-deps
+      - name: Python quality gates
+        run: |
+          python -m pip check
+          python -m ruff check .
+          python -m compileall -q src tests scripts
+          pytest --cov=src/sentimentops --cov-fail-under=80 --cov-report=term-missing --cov-report=xml
+      - name: Render Kubernetes manifests
+        run: |
+          kubectl kustomize gitops/overlays/demo > /tmp/demo.yaml
+          kubectl kustomize gitops/observability > /tmp/observability.yaml
+      - name: Validate Prometheus with promtool
+        run: |
+          sed 's#/etc/prometheus/rules/\*\.yaml#/workspace/rules.yaml#' gitops/observability/prometheus.yml > /tmp/prometheus.yml
+          docker run --rm -v "$PWD:/workspace:ro" -v "/tmp/prometheus.yml:/tmp/prometheus.yml:ro" prom/prometheus:v2.55.1 promtool check config /tmp/prometheus.yml
+          docker run --rm -v "$PWD:/workspace:ro" prom/prometheus:v2.55.1 promtool check rules /workspace/gitops/observability/rules.yaml
+
+  build-publish:
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      image_digest: ${{ steps.push.outputs.image_digest }}
+      config_commit: ${{ steps.gitops.outputs.config_commit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build instrumented image
+        env:
+          RELEASE_IMAGE: ${{ env.IMAGE }}:observability-${{ github.sha }}
+        run: |
+          docker build --build-arg GIT_COMMIT=${GITHUB_SHA} --build-arg MODEL_RELEASE=observability-${GITHUB_SHA} --tag "$RELEASE_IMAGE" .
+          docker run --detach --name sentimentops-observability-smoke --user 10001 --publish 18000:8000 --read-only --tmpfs /tmp --tmpfs /home/appuser "$RELEASE_IMAGE"
+          for attempt in $(seq 1 30); do curl --fail --silent http://127.0.0.1:18000/health >/dev/null && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:18000/ready >/dev/null
+          curl --fail --silent http://127.0.0.1:18000/metrics | grep -q sentimentops_http_requests_total
+          curl --fail --silent --header 'Content-Type: application/json' --data '{"text":"great synthetic service"}' http://127.0.0.1:18000/predict >/dev/null
+      - name: Log in to GHCR after smoke tests
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish exact smoke-tested image
+        id: push
+        env:
+          RELEASE_IMAGE: ${{ env.IMAGE }}:observability-${{ github.sha }}
+        run: |
+          docker push "$RELEASE_IMAGE"
+          digest=$(docker image inspect "$RELEASE_IMAGE" --format '{{index .RepoDigests 0}}' | awk -F@ '{print $2}')
+          test -n "$digest"
+          echo "image_digest=$digest" >> "$GITHUB_OUTPUT"
+          mkdir -p evidence/phase6
+          printf '{"image":"%s","digest":"%s","commit":"%s"}\n' "$RELEASE_IMAGE" "$digest" "$GITHUB_SHA" > evidence/phase6/image.json
+      - name: Pin published digest in GitOps
+        id: gitops
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.image_digest }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          path = Path("gitops/overlays/demo/kustomization.yaml")
+          text = path.read_text(encoding="utf-8")
+          path.write_text(re.sub(r"digest: sha256:[0-9a-f]+", f"digest: {os.environ['IMAGE_DIGEST']}", text), encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gitops/overlays/demo/kustomization.yaml
+          git commit -m "chore: pin observability image digest [skip ci]"
+          git push origin HEAD:${GITHUB_REF_NAME}
+          echo "config_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Cleanup smoke container
+        if: always()
+        run: docker rm --force sentimentops-observability-smoke 2>/dev/null || true
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase6-build-${{ github.run_id }}
+          path: evidence/phase6/
+          if-no-files-found: warn
+
+  observability:
+    needs: build-publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout published configuration
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Install kubectl and Kind
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.36.1
+      - name: Create temporary Kind cluster
+        uses: helm/kind-action@v1.14.0
+        with:
+          cluster_name: sentimentops-observability
+      - name: Install Argo CD
+        run: |
+          kubectl create namespace argocd
+          curl --fail --silent --show-error https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml |
+            sed 's#public.ecr.aws/docker/library/redis:8.10.1-alpine#redis:7.2-alpine#g' > /tmp/argocd-install.yaml
+          kubectl apply --server-side --force-conflicts -n argocd -f /tmp/argocd-install.yaml
+          kubectl wait --for=condition=available --timeout=180s deployment/argocd-server -n argocd
+      - name: Configure private repository and image access
+        run: |
+          kubectl create namespace sentimentops-demo --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create secret generic sentimentops-repo --namespace argocd \
+            --from-literal=type=git --from-literal=url=https://github.com/${{ github.repository }}.git \
+            --from-literal=username=${{ github.actor }} --from-literal=password=${{ secrets.GITHUB_TOKEN }} \
+            --dry-run=client -o yaml | kubectl label --local -f - argocd.argoproj.io/secret-type=repository -o yaml | kubectl apply -f -
+          kubectl create secret docker-registry ghcr-pull --namespace sentimentops-demo \
+            --docker-server=ghcr.io --docker-username=${{ github.actor }} --docker-password=${{ secrets.GITHUB_TOKEN }} \
+            --docker-email=github-actions@github.com --dry-run=client -o yaml | kubectl apply -f -
+          grafana_password=$(openssl rand -base64 32)
+          kubectl create secret generic grafana-admin --namespace sentimentops-demo \
+            --from-literal=admin-password="$grafana_password" --dry-run=client -o yaml | kubectl apply -f -
+      - name: Bootstrap Argo Applications
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          for name in ("application-demo.yaml", "application-observability.yaml"):
+              path = Path("gitops/argocd") / name
+              text = path.read_text(encoding="utf-8")
+              path.write_text(text.replace("    targetRevision: main", f"    targetRevision: {os.environ['GITHUB_REF_NAME']}"), encoding="utf-8")
+          PY
+          kubectl apply -f gitops/argocd/application-demo.yaml
+          kubectl apply -f gitops/argocd/application-observability.yaml
+          kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-ai-demo -n argocd
+          kubectl wait --for=jsonpath='{.status.health.status}'=Healthy --timeout=180s application/sentimentops-ai-demo -n argocd
+          kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-observability -n argocd
+          kubectl wait --for=jsonpath='{.status.health.status}'=Healthy --timeout=180s application/sentimentops-observability -n argocd
+          kubectl rollout status deployment/prometheus deployment/grafana deployment/sentimentops-api -n sentimentops-demo --timeout=180s
+      - name: Create evidence directory
+        run: mkdir -p evidence/phase6/remote-${{ github.run_id }}
+      - name: Scenario A - normal operation and real Prometheus samples
+        run: |
+          kubectl run obs-traffic-a -n sentimentops-demo --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for i in $(seq 1 40); do curl --fail --silent --max-time 5 -H "X-Request-ID: obs-a-$i" -H "Content-Type: application/json" --data "{\"text\":\"synthetic baseline message\"}" http://sentimentops-api:8000/predict >/dev/null; done'
+          kubectl wait -n sentimentops-demo --for=condition=complete --timeout=120s pod/obs-traffic-a
+          sleep 20
+          kubectl run prom-query-a -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent --get --data-urlencode "query=up{job=\"sentimentops-api\"}" http://prometheus:9090/api/v1/query' > evidence/phase6/remote-${{ github.run_id }}/scenario-a-target.json
+          kubectl run prom-query-a-metrics -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for q in "sentimentops:http_request_rate_5m" "sentimentops:http_latency_p50_seconds" "sentimentops:http_latency_p95_seconds" "sentimentops:http_latency_p99_seconds" "sentimentops_model_ready" "sum(rate(sentimentops_predictions_total[5m]))" "sum(rate(sentimentops_http_requests_total{status=~\"2..|3..|4..\"}[5m])) / sum(rate(sentimentops_http_requests_total[5m]))" "sum(rate(sentimentops_http_errors_total[5m])) / sum(rate(sentimentops_http_requests_total[5m]))"; do echo QUERY:$q; curl --fail --silent --get --data-urlencode "query=$q" http://prometheus:9090/api/v1/query; echo; done' > evidence/phase6/remote-${{ github.run_id }}/scenario-a-prometheus.txt
+          kubectl run grafana-health -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://grafana:3000/api/health' > evidence/phase6/remote-${{ github.run_id }}/scenario-a-grafana-health.json
+          grafana_password=$(kubectl get secret grafana-admin -n sentimentops-demo -o jsonpath='{.data.admin-password}' | base64 --decode)
+          kubectl run grafana-datasource -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c "curl --fail --silent -u admin:${grafana_password} http://grafana:3000/api/datasources/name/Prometheus" > evidence/phase6/remote-${{ github.run_id }}/scenario-a-grafana-datasource.json
+          kubectl run grafana-dashboard -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c "curl --fail --silent -u admin:${grafana_password} --get --data-urlencode 'query=SentimentOps' http://grafana:3000/api/search" > evidence/phase6/remote-${{ github.run_id }}/scenario-a-grafana-dashboard.json
+          kubectl exec deployment/grafana -n sentimentops-demo -- test -f /var/lib/grafana/dashboards/dashboard.json
+          kubectl get pods,services,endpointslices -n sentimentops-demo -o wide > evidence/phase6/remote-${{ github.run_id }}/scenario-a-cluster.txt
+          printf '{"scenario":"A","status":"executed","traffic_requests":40,"scrape_interval_seconds":5}\n' > evidence/phase6/remote-${{ github.run_id }}/scenario-a-result.json
+      - name: Scenario B - controlled latency, 5xx, and availability incident
+        run: |
+          kubectl patch application sentimentops-ai-demo -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
+          kubectl get --raw '/api/v1/namespaces/sentimentops-demo/services/prometheus:9090/proxy/api/v1/query?query=sentimentops_model_ready' > evidence/phase6/remote-${{ github.run_id }}/scenario-b-before.json || true
+          kubectl patch configmap sentimentops-observability-config -n sentimentops-demo --type merge -p '{"data":{"OBSERVABILITY_EXPERIMENTAL_ENABLED":"true","OBSERVABILITY_LATENCY_MS":"250","OBSERVABILITY_ERROR_MODE":"","DRIFT_MONITOR_ENABLED":"false"}}'
+          kubectl rollout restart deployment/sentimentops-api -n sentimentops-demo
+          kubectl rollout status deployment/sentimentops-api -n sentimentops-demo --timeout=120s
+          kubectl run obs-latency -n sentimentops-demo --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for i in $(seq 1 30); do curl --silent --max-time 5 -H "X-Request-ID: obs-latency-$i" -H "Content-Type: application/json" --data "{\"text\":\"synthetic latency message\"}" http://sentimentops-api:8000/predict >/dev/null || true; done'
+          kubectl wait -n sentimentops-demo --for=condition=complete --timeout=120s pod/obs-latency
+          sleep 20
+          kubectl run prom-alerts-latency -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://prometheus:9090/api/v1/alerts' > evidence/phase6/remote-${{ github.run_id }}/scenario-b-latency-alerts.json
+          kubectl patch configmap sentimentops-observability-config -n sentimentops-demo --type merge -p '{"data":{"OBSERVABILITY_LATENCY_MS":"0","OBSERVABILITY_ERROR_MODE":"http_500"}}'
+          kubectl rollout restart deployment/sentimentops-api -n sentimentops-demo
+          kubectl rollout status deployment/sentimentops-api -n sentimentops-demo --timeout=120s
+          kubectl run obs-errors -n sentimentops-demo --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for i in $(seq 1 30); do curl --silent --max-time 5 -H "X-Request-ID: obs-errors-$i" -H "Content-Type: application/json" --data "{\"text\":\"synthetic error message\"}" http://sentimentops-api:8000/predict >/dev/null || true; done'
+          kubectl wait -n sentimentops-demo --for=condition=complete --timeout=120s pod/obs-errors
+          sleep 20
+          kubectl run prom-alerts-errors -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://prometheus:9090/api/v1/alerts' > evidence/phase6/remote-${{ github.run_id }}/scenario-b-error-alerts.json
+          kubectl scale deployment/sentimentops-api -n sentimentops-demo --replicas=0
+          sleep 20
+          kubectl run prom-alerts-unavailable -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://prometheus:9090/api/v1/alerts' > evidence/phase6/remote-${{ github.run_id }}/scenario-b-unavailable-alerts.json
+          kubectl scale deployment/sentimentops-api -n sentimentops-demo --replicas=1
+          kubectl wait --for=condition=available deployment/sentimentops-api -n sentimentops-demo --timeout=120s
+          printf '{"scenario":"B","status":"executed","latency_ms":250,"error_mode":"http_500","availability_scale_to":0}\n' > evidence/phase6/remote-${{ github.run_id }}/scenario-b-result.json
+      - name: Scenario C - synthetic data drift
+        run: |
+          kubectl patch configmap sentimentops-observability-config -n sentimentops-demo --type merge -p '{"data":{"OBSERVABILITY_EXPERIMENTAL_ENABLED":"true","OBSERVABILITY_LATENCY_MS":"0","OBSERVABILITY_ERROR_MODE":"","DRIFT_MONITOR_ENABLED":"true"}}'
+          kubectl rollout restart deployment/sentimentops-api -n sentimentops-demo
+          kubectl rollout status deployment/sentimentops-api -n sentimentops-demo --timeout=120s
+          kubectl run obs-drift-stable -n sentimentops-demo --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for i in $(seq 1 30); do curl --fail --silent -H "X-Request-ID: obs-stable-$i" -H "Content-Type: application/json" --data "{\"text\":\"synthetic baseline message\"}" http://sentimentops-api:8000/predict >/dev/null; done'
+          kubectl wait -n sentimentops-demo --for=condition=complete --timeout=120s pod/obs-drift-stable
+          kubectl run prom-drift-stable -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent --get --data-urlencode "query=sentimentops_data_drift_detected" http://prometheus:9090/api/v1/query' > evidence/phase6/remote-${{ github.run_id }}/scenario-c-drift-stable.json
+          kubectl run obs-drifted -n sentimentops-demo --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for i in $(seq 1 30); do curl --fail --silent -H "X-Request-ID: obs-drift-$i" -H "Content-Type: application/json" --data "{\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}" http://sentimentops-api:8000/predict >/dev/null; done'
+          kubectl wait -n sentimentops-demo --for=condition=complete --timeout=120s pod/obs-drifted
+          sleep 15
+          kubectl run prom-drift-result -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'for q in sentimentops_data_drift_detected sentimentops_data_drift_jsd sentimentops_data_drift_ks sentimentops_data_drift_sample_size; do echo QUERY:$q; curl --fail --silent --get --data-urlencode "query=$q" http://prometheus:9090/api/v1/query; echo; done' > evidence/phase6/remote-${{ github.run_id }}/scenario-c-drift-result.txt
+          kubectl run prom-alerts-drift -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://prometheus:9090/api/v1/alerts' > evidence/phase6/remote-${{ github.run_id }}/scenario-c-alerts.json
+          printf '{"scenario":"C","status":"executed","reference_size":30,"stable_size":30,"drifted_size":30,"jsd_threshold":0.1,"ks_threshold":0.2}\n' > evidence/phase6/remote-${{ github.run_id }}/scenario-c-result.json
+      - name: Scenario D - restore configuration and verify recovery
+        if: always()
+        run: |
+          kubectl patch configmap sentimentops-observability-config -n sentimentops-demo --type merge -p '{"data":{"OBSERVABILITY_EXPERIMENTAL_ENABLED":"false","OBSERVABILITY_LATENCY_MS":"0","OBSERVABILITY_ERROR_MODE":"","DRIFT_MONITOR_ENABLED":"false"}}' || true
+          kubectl scale deployment/sentimentops-api -n sentimentops-demo --replicas=1 || true
+          kubectl rollout restart deployment/sentimentops-api -n sentimentops-demo || true
+          kubectl rollout status deployment/sentimentops-api -n sentimentops-demo --timeout=120s || true
+          kubectl run obs-recovery -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://sentimentops-api:8000/health && curl --fail --silent http://sentimentops-api:8000/ready && curl --fail --silent -H "X-Request-ID: obs-recovery-1" -H "Content-Type: application/json" --data "{\"text\":\"synthetic recovery message\"}" http://sentimentops-api:8000/predict >/dev/null' || true
+          kubectl run prom-alerts-recovery -n sentimentops-demo --rm -i --image="$CLIENT_IMAGE" --restart=Never --command -- sh -c 'curl --fail --silent http://prometheus:9090/api/v1/alerts' > evidence/phase6/remote-${{ github.run_id }}/scenario-d-alerts.json || true
+          kubectl apply -f gitops/argocd/application-demo.yaml || true
+          printf '{"scenario":"D","status":"executed","experimental_configuration":"restored","cleanup":"attempted"}\n' > evidence/phase6/remote-${{ github.run_id }}/scenario-d-result.json
+          kubectl logs deployment/sentimentops-api -n sentimentops-demo --tail=200 | grep -E '^\\{' > evidence/phase6/remote-${{ github.run_id }}/sanitized-api-logs.jsonl || true
+      - name: Collect final evidence
+        if: always()
+        run: |
+          kubectl get applications,pods,deployments,services,endpointslices -A -o wide > evidence/phase6/remote-${{ github.run_id }}/final-cluster-state.txt || true
+          kubectl get events -A --sort-by=.lastTimestamp > evidence/phase6/remote-${{ github.run_id }}/events.txt || true
+          printf '{"run_id":"%s","commit":"%s","image_digest":"%s"}\n' '${{ github.run_id }}' '${{ github.sha }}' '${{ needs.build-publish.outputs.image_digest }}' > evidence/phase6/remote-${{ github.run_id }}/run.json
+      - name: Upload observability evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase6-observability-${{ github.run_id }}
+          path: evidence/phase6/remote-${{ github.run_id }}/
+          if-no-files-found: warn
+      - name: Cleanup temporary clients
+        if: always()
+        run: kubectl delete pods -n sentimentops-demo -l run --ignore-not-found=true || true
