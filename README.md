@@ -42,3 +42,7 @@ El diseño reutiliza componentes de:
 
 El dataset es Twitter US Airline Sentiment, documentado como procedente de Kaggle/Crowdflower/Figure Eight y con licencia declarada CC BY-NC-SA 4.0. No existe checksum oficial del editor en los repositorios revisados.
 
+## Preparación de Fase 5: GitOps
+
+La arquitectura de despliegue continuo está preparada, pero no ejecutada: los manifiestos Kustomize están en [`gitops/`](gitops/), la Application de Argo CD en [`gitops/argocd/application-demo.yaml`](gitops/argocd/application-demo.yaml) y los workflows son manuales. Consulte [`docs/phase5_gitops.md`](docs/phase5_gitops.md). No se ha publicado una imagen GHCR ni se ha instalado un clúster local.
+La Fase 5B conserva la activación manual y prepara un flujo encadenado de calidad, smoke test, publicación GHCR, digest, reconciliación Argo CD y validación HTTP. El modelo sintético se genera durante el build de la release y se reutiliza en los Pods; el modelo académico nunca se incluye en la imagen.

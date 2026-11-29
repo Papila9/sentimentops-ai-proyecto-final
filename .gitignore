@@ -31,5 +31,9 @@ htmlcov/
 reports/phase3/runtime/
 evidence/phase4/
 evidence/phase4b/
+evidence/phase5/*
+!evidence/phase5/
+evidence/phase5/*
+!evidence/phase5/README.md
 .DS_Store
 

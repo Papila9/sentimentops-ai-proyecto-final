@@ -38,3 +38,28 @@ Los resultados del runner no deben compararse directamente con el benchmark loca
 ## Reproducción y capturas
 
 Desde GitHub, abrir **Actions → Container validation → Run workflow** y conservar la página del workflow, el resumen exitoso y el artefacto descargable. Capturar también la configuración del workflow y el contenido agregado de los reportes, sin mostrar rutas personales, SQLite ni archivos del modelo.
+## Run exitoso y ejecuciones de corrección
+
+Las primeras ejecuciones de esta fase se conservaron y no se eliminaron:
+
+| Run | Resultado | Causa verificada | Corrección |
+|---|---|---|---|
+| [46222011839](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46222011839) | Fallo | MLflow 3 devolvió un URI lógico `models:/m-...` al generar el runtime. | Resolución del artefacto mediante la metadata real del modelo. |
+| [46222242819](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46222242819) | Fallo | En Linux se perdió la barra inicial al convertir `file:///...` a ruta local. | Conversión multiplataforma de URI `file://`. |
+| [46222433546](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46222433546) | Fallo | `pyfunc.load_model` intentó escribir `registered_model_meta` en el montaje de solo lectura. | Uso de SQLite temporal; posteriormente se identificó que también era necesario evitar la mutación del origen. |
+| [46222665450](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46222665450) | Fallo | La descarga MLflow seguía resolviendo el artefacto en el origen montado. | Cambio a `get_model_version_download_uri` y copia temporal escribible. |
+| [46223358636](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46223358636) | Fallo | La descarga del URI lógico todavía ejecutaba la mutación del origen. | Se eliminó el uso de `download_artifacts` en la ruta de carga. |
+| [46223732479](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46223732479) | Fallo | Confirmación del mismo comportamiento de MLflow antes de la corrección final. | Corrección final en `b62c3e6`. |
+| [46224296697](https://github.com/Papila9/sentimentops-ai-proyecto-final/actions/runs/46224296697) | Éxito | Build, smoke tests, benchmarks, Compose e integridad aprobados. | `b62c3e6af89f453e2c8123adc426af7512d86ad4`. |
+
+El artefacto agregado descargado del run exitoso contiene los siguientes
+valores verificables:
+
+- Imagen: `sha256:24ec0d58d8544f0c07840bdc59e6bfe6440601a08ec37f06e26f86da33c241c5`.
+- Tamaño: `955413225` bytes.
+- Tiempo de build: `56` segundos.
+- CPU observada: `0.14%`.
+- Memoria observada: `224 MiB / 7.746 GiB`.
+- Smoke tests: health/readiness HTTP 200, predicción individual y batch HTTP 200, entradas inválidas HTTP 422.
+- Artefacto alterado: readiness HTTP 503.
+- Evidencia local recuperada: `evidence/phase4b/remote-46224296697/`; no se propone publicar ese directorio.

@@ -1,0 +1,109 @@
+name: Build and publish demo image
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      image_digest:
+        description: Published GHCR digest
+        value: ${{ jobs.publish.outputs.image_digest }}
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    outputs:
+      image_digest: ${{ steps.push.outputs.image_digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.13.3'
+          cache: pip
+      - name: Install and validate project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.lock
+          python -m pip install -e . --no-deps
+          python -m pip check
+          ruff check .
+          python -m compileall -q src scripts tests
+          pytest tests/unit tests/data tests/integration tests/contract --cov=src/sentimentops --cov-fail-under=80
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build exact release candidate
+        env:
+          IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final:sha-${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg GIT_COMMIT=${{ github.sha }} \
+            --build-arg MODEL_RELEASE=sha-${{ github.sha }} \
+            --tag "$IMAGE" .
+      - name: Smoke test exact release candidate
+        env:
+          IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final:sha-${{ github.sha }}
+        run: |
+          docker run --detach --name sentimentops-release-smoke --publish 18000:8000 \
+            --read-only --tmpfs /tmp --tmpfs /home/appuser "$IMAGE"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18000/health > /dev/null; then break; fi
+            sleep 1
+          done
+          MODEL_HASH=$(docker exec sentimentops-release-smoke python -c "import json; print(json.load(open('/opt/synthetic-runtime/manifest.json'))['artifact_sha256'])")
+          python scripts/container_smoke.py --base-url http://127.0.0.1:18000 --expected-hash "$MODEL_HASH" --output evidence/phase5/image-smoke.json
+          test "$(docker inspect --format '{{.Config.User}}' sentimentops-release-smoke)" = "10001"
+      - name: Log in to GHCR after quality gates
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tested image and obtain digest
+        id: push
+        env:
+          IMAGE: ghcr.io/papila9/sentimentops-ai-proyecto-final:sha-${{ github.sha }}
+        run: |
+          docker push "$IMAGE"
+          digest=$(docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}' | awk -F@ '{print $2}')
+          test -n "$digest"
+          echo "image_digest=$digest" >> "$GITHUB_OUTPUT"
+          mkdir -p evidence/phase5
+          printf '%s\n' "$digest" > evidence/phase5/image-digest.txt
+      - name: Update GitOps image digest
+        env:
+          IMAGE_DIGEST: ${{ steps.push.outputs.image_digest }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("gitops/overlays/demo/kustomization.yaml")
+          text = path.read_text(encoding="utf-8")
+          image_digest = os.environ["IMAGE_DIGEST"]
+          path.write_text(
+              re.sub(r"digest: sha256:(?:[0-9a-f]+|REPLACE_WITH_PUBLISHED_DIGEST)", f"digest: {image_digest}", text),
+              encoding="utf-8",
+          )
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gitops/overlays/demo/kustomization.yaml
+          git commit -m "chore: pin demo image digest [skip ci]"
+          git push origin HEAD:${GITHUB_REF_NAME}
+      - name: Cleanup smoke container
+        if: always()
+        run: docker rm --force sentimentops-release-smoke 2>/dev/null || true
+      - name: Upload release evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase5-image-release
+          path: evidence/phase5/
+          if-no-files-found: warn

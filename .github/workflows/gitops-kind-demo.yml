@@ -1,0 +1,95 @@
+name: GitOps Kind demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_mutating_scenarios:
+        description: Run drift and Git rollback scenarios (writes temporary commits)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    uses: ./.github/workflows/image-publish.yml
+    secrets: inherit
+
+  gitops-demo:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.36.1
+      - name: Install Kind
+        uses: helm/kind-action@v1.14.0
+        with:
+          cluster_name: sentimentops-demo
+      - name: Install Argo CD control plane
+        run: kubectl create namespace argocd && kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml
+      - name: Wait for Argo CD
+        run: kubectl wait --for=condition=available --timeout=180s deployment/argocd-server -n argocd
+      - name: Configure private repository access
+        run: |
+          kubectl create namespace sentimentops-demo --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create secret generic sentimentops-repo \
+            --namespace argocd \
+            --from-literal=type=git \
+            --from-literal=url=https://github.com/${{ github.repository }}.git \
+            --from-literal=username="${{ github.actor }}" \
+            --from-literal=password="${{ secrets.GITHUB_TOKEN }}" \
+            --dry-run=client -o yaml |
+            kubectl label --local -f - argocd.argoproj.io/secret-type=repository -o yaml |
+            kubectl apply -f -
+          kubectl create secret docker-registry ghcr-pull \
+            --namespace sentimentops-demo \
+            --docker-server=ghcr.io \
+            --docker-username="${{ github.actor }}" \
+            --docker-password="${{ secrets.GITHUB_TOKEN }}" \
+            --docker-email="github-actions@github.com" \
+            --dry-run=client -o yaml | kubectl apply -f -
+      - name: Apply Argo CD Application bootstrap
+        run: kubectl apply -f gitops/argocd/application-demo.yaml
+      - name: Wait for reconciliation
+        run: |
+          kubectl wait --for=jsonpath='{.status.sync.status}'=Synced --timeout=180s application/sentimentops-ai-demo -n argocd
+          kubectl wait --for=jsonpath='{.status.health.status}'=Healthy --timeout=180s application/sentimentops-ai-demo -n argocd
+      - name: Verify API through port-forward
+        run: |
+          kubectl port-forward service/sentimentops-api 18000:8000 -n sentimentops-demo > /tmp/port-forward.log 2>&1 &
+          sleep 5
+          curl --fail --silent http://127.0.0.1:18000/health
+          curl --fail --silent http://127.0.0.1:18000/ready
+      - name: Scenario A - initial deployment evidence
+        run: bash scripts/gitops_scenarios.sh initial
+      - name: Scenario B - published Git revision reconciled
+        run: bash scripts/gitops_scenarios.sh revision
+      - name: Scenario C - Kubernetes drift and self-healing
+        if: ${{ inputs.run_mutating_scenarios }}
+        run: bash scripts/gitops_scenarios.sh drift
+      - name: Scenario D - Git revision and rollback
+        if: ${{ inputs.run_mutating_scenarios }}
+        run: bash scripts/gitops_scenarios.sh rollback
+      - name: Publish aggregate evidence
+        if: always()
+        run: |
+          mkdir -p evidence/phase5
+          kubectl get application,pods,deployments,services -A -o wide > evidence/phase5/cluster-state.txt
+          kubectl get events -A --sort-by=.lastTimestamp > evidence/phase5/events.txt
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: phase5-gitops-demo
+          path: evidence/phase5/
+          if-no-files-found: warn

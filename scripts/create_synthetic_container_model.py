@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import mlflow
@@ -28,6 +29,9 @@ def directory_sha256(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=20261128)
+    parser.add_argument("--code-commit", default=os.getenv("GIT_COMMIT", "unknown"))
+    parser.add_argument("--release", default=os.getenv("MODEL_RELEASE", "local"))
     args = parser.parse_args()
     runtime = args.output_dir.resolve()
     runtime.mkdir(parents=True, exist_ok=True)
@@ -41,7 +45,7 @@ def main() -> int:
     ]
     labels = ["positive", "positive", "positive", "negative", "negative", "negative"]
     model = Pipeline(
-        [("tfidf", TfidfVectorizer()), ("classifier", LogisticRegression(max_iter=1000))]
+        [("tfidf", TfidfVectorizer()), ("classifier", LogisticRegression(max_iter=1000, random_state=args.seed))]
     )
     model.fit(texts, labels)
     db_path = runtime / "mlflow.db"
@@ -53,8 +57,13 @@ def main() -> int:
         model=model,
         sample_input=texts[:2],
         metrics={"f1_macro": 1.0},
-        params={"dataset_sha256": "synthetic-container-fixture"},
-        tags={"phase": "4b", "model_status": "synthetic"},
+        params={"dataset_sha256": "synthetic-container-fixture", "seed": str(args.seed)},
+        tags={
+            "phase": "5b",
+            "model_status": "synthetic",
+            "source_commit": args.code_commit,
+            "release": args.release,
+        },
     )
     promote_approved(
         db_path=db_path,
@@ -65,6 +74,7 @@ def main() -> int:
     loaded = mlflow.pyfunc.load_model(result["model_uri"])
     artifact_path = artifact_path_from_uri(loaded.metadata.artifact_path)
     manifest = {
+        "artifact_id": f"{result['registered_model']}:{result['version']}:{result['run_id']}",
         "model_name": result["registered_model"],
         "model_version": result["version"],
         "run_id": result["run_id"],
@@ -72,6 +82,10 @@ def main() -> int:
         "artifact_sha256": directory_sha256(artifact_path),
         "artifact_path_relative": artifact_path.relative_to(runtime).as_posix(),
         "dataset": "synthetic fixture; no real text data",
+        "seed": args.seed,
+        "source_commit": args.code_commit,
+        "release": args.release,
+        "dependencies_sha256": hashlib.sha256(Path("requirements.lock").read_bytes()).hexdigest(),
     }
     (runtime / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, indent=2))
